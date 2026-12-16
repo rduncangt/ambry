@@ -9,7 +9,7 @@ import { useRef, useState } from "preact/hooks";
 import { checkStaleness, INVENTORY_FILENAME, parseImport, type ExportKind, type StalenessCheck } from "../../domain/exportImport";
 import { fmtAge } from "../../domain/format";
 import { SNAPSHOT_PREFIX } from "../../store/adapter";
-import { liveItems } from "../../store/selectors";
+import { inventoryCopyState, liveItems } from "../../store/selectors";
 import { now, type AmbryDoc } from "../../types";
 import { APP_VERSION } from "../../version";
 import { useDoc, useNav, useStore, useToast } from "../hooks";
@@ -197,7 +197,7 @@ function InventoryFileSection() {
   const nowIso = now();
   const settings = doc.settings;
   const changes = settings.writes_since_export;
-  const hasCopy = settings.last_export_at !== null;
+  const hasCopy = inventoryCopyState(settings) !== "unrecorded";
 
   async function save(kind: ExportKind, changeFile = false): Promise<void> {
     if (savingRef.current) return;
@@ -246,7 +246,7 @@ function InventoryFileSection() {
           <p class="settings-note">One file to keep up to date. Includes your pantry, shopping list and history.</p>
         </div>
         <div class="settings-file-status">
-          <span>{hasCopy ? `Last copy: ${fmtAge(settings.last_export_at, nowIso)}` : "No file saved yet"}</span>
+          <span>{hasCopy ? `Last copy: ${fmtAge(settings.last_export_at, nowIso)}` : "No file copy recorded yet"}</span>
           {hasCopy && <span>{changes === 0 ? "No changes since then" : `${changes} ${changes === 1 ? "change" : "changes"} since then`}</span>}
         </div>
         <button
@@ -269,7 +269,7 @@ function InventoryFileSection() {
               : "Your browser asks where to save or downloads a copy. Use the same folder and replace the old copy. If a download creates a separate copy, move it over the old one."}
         </p>
       </div>
-      <p class="settings-note settings-file-local">Changes stay in Ambry as you go. Update this file when you want a fresh copy outside the app.</p>
+      <p class="settings-note settings-file-local">Changes stay in Ambry as you go. The dot on Save means no file copy is recorded yet, or there are newer local changes. File copies include dated saves, downloads and files sent to other apps. Ambry cannot confirm that a downloaded or shared file was kept.</p>
 
       <details class="settings-file-copy">
         <summary>Keep a separate copy</summary>
