@@ -112,7 +112,9 @@ body::after {
 .sticky-head .view-title { margin-bottom: 0; }
 .file-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .file-heading .view-title { min-width: 0; overflow-wrap: anywhere; }
-.save-file-action { min-height: 44px; flex-shrink: 0; }
+.save-file-action { display: inline-grid; place-items: center; min-height: 44px; flex-shrink: 0; }
+.save-file-action > span { grid-area: 1 / 1; }
+.save-file-size { visibility: hidden; }
 .save-file-action:disabled { opacity: 0.55; }
 /* The 44px back target overlaps surrounding whitespace (sheet-close trick)
    so the header stays compact. */

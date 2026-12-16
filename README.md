@@ -24,6 +24,7 @@ through the same browser or app.
 ## Find and add items
 
 In **Pantry**, tap a location to browse it, or type in **Search or add…**.
+Search covers all locations, labelled **All items**.
 Matching items appear immediately below the search controls. Tap an item's name
 for its details, or adjust its quantity directly in the list.
 
@@ -35,8 +36,9 @@ Choose **Count (individual items)** for things like four beets or four oranges.
 The **Unit & package** section also has a full unit selector, **Add new unit…**,
 and optional **Package size**. Saved counts do not expire.
 
-Open **Locations & categories** in **Pantry** or **More**. **Rename** updates
-all items using a name, including deleted items; existing names stay separate.
+Use **Manage** in **Pantry**, or **Settings → Locations & categories**.
+**Rename** updates all items using a name, including deleted items; existing
+names stay separate.
 **Edit multiple items** lets you move or recategorize selected items together.
 
 ![Pantry search with matching sample items and Create directly below the search field.](docs/images/pantry-search.png)
@@ -59,11 +61,11 @@ Use the cart-minus button to return an item to **To buy** without changing stock
 
 ## Keep an inventory file
 
-Use **Save file** in **Pantry** or **Shopping**, or **More → Inventory file**.
+Use **Save** in **Pantry** or **Shopping**, or open **Settings → Inventory file**.
 The suggested `ambry-inventory.json` includes pantry, shopping list and history.
 
 Where supported, **Choose file and save…** remembers a default on this device.
-**Save file** updates it, with permission prompts when needed. **More** shows
+**Save** updates it, with permission prompts when needed. **Settings** shows
 its filename; **Change file…** chooses and saves another. This choice stays
 outside your inventory files.
 
@@ -77,10 +79,10 @@ Browser storage can be cleared, so keep a file outside the app for recovery.
 Saving it in a cloud folder does not turn on automatic pantry sync.
 
 To recover, choose **Restore backup** on the starting screen, or
-**More → Restore from a file…** in an existing pantry. Review the preview before
+**Settings → Restore from a file…** in an existing pantry. Review the preview before
 confirming. Restore replaces the current pantry; it does not merge two pantries.
 
-![Inventory file controls in More, including saving an updated copy and restoring from a file.](docs/images/inventory-file.png)
+![Inventory file controls in Settings, including saving an updated copy and restoring from a file.](docs/images/inventory-file.png)
 
 *One regular filename for your current copy, with restore kept separate.*
 

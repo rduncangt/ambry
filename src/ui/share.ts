@@ -45,13 +45,13 @@ function failureMessage(result: ExportResult, kind: ExportKind = "inventory"): s
   if (result.outcome === "loading") return "Getting your chosen file ready — try Save again shortly";
   if (result.outcome === "same-default") return "Choose another file for this separate copy. Your default inventory file was not changed.";
   if (result.outcome === "comparison-failed") return "Could not compare this file with your default. Choose another file and try again; nothing was written.";
-  if (result.outcome === "denied") return "File access was not allowed. Tap Save file to allow access, or use Change file in More.";
+  if (result.outcome === "denied") return "File access was not allowed. In Settings → Inventory file, try Save file again or choose Change file…";
   if (result.outcome === "failed") {
     if (!supportsSaveFilePicker()) return "Could not save the file — check file sharing or storage access and try again";
     if (kind === "dated-copy") return "Could not save the dated copy. Try Save a dated copy again and choose a file.";
     return result.previousName
-      ? "Could not save the file. Try Save file again, or use Change file in More to choose another file."
-      : "Could not save the file. Try Choose file and save in More again.";
+      ? "Could not save the file. Try saving again, or use Settings → Inventory file → Change file…"
+      : "Could not save the file. Try Settings → Inventory file → Choose file and save… again.";
   }
   return null;
 }
@@ -74,9 +74,9 @@ export function exportMessage(result: ExportResult, kind: ExportKind = "inventor
     : `${file} saved`;
   if (result.remembered === false) {
     message = result.previousName
-      ? `Saved to “${result.name}”. Could not change your default; “${result.previousName}” is still the default for Save file.`
+      ? `Saved to “${result.name}”. Could not change your default; “${result.previousName}” is still used when you save.`
       : result.defaultUnknown
-        ? `Saved to “${result.name}”. Could not change the remembered file. Check the filename in More before saving again.`
+        ? `Saved to “${result.name}”. Could not change the remembered file. Check the filename in Settings → Inventory file before saving again.`
         : `Saved to “${result.name}”. Could not remember it; choose it again next time.`;
   }
   if (result.earlierPantry) message += " This copy is from before you replaced the pantry; save the current pantry again.";
