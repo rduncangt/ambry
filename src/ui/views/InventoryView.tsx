@@ -37,7 +37,9 @@ import { now, type Item } from "../../types";
 import { QtyControl } from "../components";
 import { useDoc, useNav, useStore, useToast } from "../hooks";
 import "./inventory.css";
-import { OrganizeSheet } from "./OrganizeSheet";
+import { AddLocationSheet, OrganizationManager } from "./OrganizationManager";
+import { vocabularyKey } from "../../domain/vocabulary";
+import { SaveFileButton } from "../SaveFileButton";
 
 /** " · "-joined non-empty caption parts, or null so the row-sub line is
  *  omitted entirely (no empty second line inflating row height). */
@@ -217,16 +219,16 @@ export function InventoryView() {
             <button class="back-btn" type="button" onClick={closeLocation}>
               ‹ Locations
             </button>
-            <h1 class="view-title">{capFirst(open.location ?? "elsewhere")}</h1>
+            <div class="file-heading"><h1 class="view-title">{capFirst(open.location ?? "elsewhere")}</h1><SaveFileButton /></div>
             <p class="sticky-caption muted">
               {openLive.counted.length} of {openLive.counted.length + openLive.uncounted.length}{" "}
               counted
             </p>
           </>
         ) : (
-          <h1 class="view-title">Pantry</h1>
+          <div class="file-heading"><h1 class="view-title">Pantry</h1><SaveFileButton /></div>
         )}
-        <button class="btn inv-organize" type="button" onClick={() => setOrganizing(true)}>Organize items</button>
+        <button class="btn inv-organize" type="button" onClick={() => setOrganizing(true)}>Locations & categories</button>
       </header>
 
       {/* One always-mounted field: only this compact group sticks while
@@ -275,10 +277,14 @@ export function InventoryView() {
         )}
       </div>
 
-      {organizing && <OrganizeSheet
+      {organizing && <OrganizationManager
         initialLocation={searching ? undefined : open?.location}
         initialQuery={query}
         onClose={() => setOrganizing(false)}
+        onRenamed={(field, from, to) => {
+          if (field === "location") setOpen((previous) => previous !== null && previous.location !== null &&
+            vocabularyKey(previous.location) === vocabularyKey(from) ? { ...previous, location: to } : previous);
+        }}
       />}
 
       {searching ? (
@@ -312,20 +318,13 @@ export function InventoryView() {
  *  location cards keep their low/uncounted markers.) */
 function PantryHome(props: { onOpen: (location: string | null) => void }) {
   const doc = useDoc();
-  const store = useStore();
+  const [adding, setAdding] = useState(false);
   const summaries = locationSummaries(doc);
 
   // Declare a shelf before anything lives on it ("set up the garage freezer
   // before filling it"). The store resolves casing against every known
   // location, so typing "Fridge" opens the existing shelf instead of
   // declaring a duplicate.
-  const addLocation = (): void => {
-    const raw = window.prompt("New location");
-    if (raw === null) return;
-    const resolved = store.addLocation(raw);
-    if (resolved !== "") props.onOpen(resolved);
-  };
-
   return (
     <div>
       {summaries.length === 0 ? (
@@ -339,9 +338,12 @@ function PantryHome(props: { onOpen: (location: string | null) => void }) {
           ))}
         </ul>
       )}
-      <button class="loc-add" type="button" onClick={addLocation}>
+      <button class="loc-add" type="button" onClick={() => setAdding(true)}>
         ＋ Add location
       </button>
+      {adding && <AddLocationSheet onClose={() => setAdding(false)} onAdded={(name) => {
+        setAdding(false); props.onOpen(name);
+      }} />}
     </div>
   );
 }

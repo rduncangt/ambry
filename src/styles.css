@@ -110,6 +110,10 @@ body::after {
   border-bottom: 1px solid var(--line);
 }
 .sticky-head .view-title { margin-bottom: 0; }
+.file-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.file-heading .view-title { min-width: 0; overflow-wrap: anywhere; }
+.save-file-action { min-height: 44px; flex-shrink: 0; }
+.save-file-action:disabled { opacity: 0.55; }
 /* The 44px back target overlaps surrounding whitespace (sheet-close trick)
    so the header stays compact. */
 .sticky-head .back-btn { display: block; margin: calc(-1 * var(--s2)) 0; }

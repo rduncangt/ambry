@@ -1,0 +1,13 @@
+.organization-manager, .organization-form { display: flex; flex-direction: column; gap: var(--s3); }
+.organization-tabs { display: flex; gap: var(--s2); }
+.organization-tabs button { flex: 1; min-height: 44px; }
+.organization-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.organization-list { display: flex; flex-direction: column; gap: var(--s2); }
+.organization-row { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 56px; padding: var(--s3); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); text-align: left; }
+.organization-row-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.organization-row-main .row-title, .organization-row-main .row-sub { display: block; }
+.organization-row > span:last-child { flex-shrink: 0; color: var(--accent); }
+.organization-form label { display: flex; flex-direction: column; gap: var(--s2); }
+.organization-form button { width: 100%; min-height: 44px; }
+.organization-bulk { display: flex; flex-direction: column; gap: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.organization-notice { display: flex; gap: var(--s2); align-items: center; overflow-wrap: anywhere; }

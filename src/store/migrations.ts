@@ -4,6 +4,7 @@
  * imports cleanly into the 2030 app. NEVER delete a migration function.
  */
 import { DEFAULT_RETENTION_DAYS, SCHEMA_VERSION, type AmbryDoc } from "../types";
+import { uniqueVocabulary } from "../domain/vocabulary";
 import { validShoppingAmount } from "../domain/shopping";
 
 export class NewerSchemaError extends Error {
@@ -151,11 +152,19 @@ export function migrateDoc(raw: unknown): AmbryDoc {
     Array.isArray(declaredRaw) &&
     declaredRaw.length === declared.length &&
     declared.every((v, i) => declaredRaw[i] === v);
+  // Optional vocabulary configuration: keep old backups absent, rather than
+  // replacing their seed suggestions or declaring empty shelves on load.
+  const suggestionsRaw = settings.location_suggestions;
+  const suggestions = Array.isArray(suggestionsRaw)
+    ? uniqueVocabulary(suggestionsRaw.filter((value): value is string => typeof value === "string"))
+    : undefined;
+  const suggestionsClean = suggestionsRaw === undefined || (Array.isArray(suggestionsRaw) &&
+    suggestionsRaw.length === suggestions?.length && suggestions.every((value, index) => suggestionsRaw[index] === value));
   if (
     settings.retention_days !== retention ||
     settings.writes_since_export !== writes ||
     settings.last_trip_ended_at !== trip ||
-    !declaredClean
+    !declaredClean || !suggestionsClean
   ) {
     // Copy, don't mutate: migrateDoc is pure, and when no migration ran
     // `doc` is still the caller's own object.
@@ -167,8 +176,10 @@ export function migrateDoc(raw: unknown): AmbryDoc {
         writes_since_export: writes,
         last_trip_ended_at: trip,
         declared_locations: declared,
+        ...(suggestions === undefined ? {} : { location_suggestions: suggestions }),
       },
     };
+    if (suggestions === undefined) delete (doc.settings as Record<string, unknown>).location_suggestions;
   }
   return doc as unknown as AmbryDoc;
 }

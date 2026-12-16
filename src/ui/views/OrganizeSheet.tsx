@@ -1,9 +1,8 @@
 import { useState } from "preact/hooks";
 import { fmtLevel } from "../../domain/format";
-import type { OrganizationFields } from "../../domain/organize";
+import type { OrganizationChange, OrganizationFields } from "../../domain/organize";
 import { searchItems } from "../../domain/search";
-import { alpha, liveItems, valuesInUse } from "../../store/selectors";
-import { SEED_LOCATIONS } from "../../types";
+import { alpha, liveItems, locationOptions, valuesInUse } from "../../store/selectors";
 import { Sheet } from "../components";
 import { useDoc, useStore, useToast } from "../hooks";
 
@@ -12,6 +11,7 @@ export function OrganizeSheet(props: {
   initialLocation?: string | null;
   initialQuery: string;
   onClose: () => void;
+  onApplied?: (changes: OrganizationChange[]) => void;
 }) {
   const doc = useDoc();
   const store = useStore();
@@ -28,7 +28,7 @@ export function OrganizeSheet(props: {
   const live = liveItems(doc);
   const chosen = live.filter((i) => selected.has(i.id));
   const unique = (values: string[]) => [...new Map(values.map((v) => [v.toLowerCase(), v])).values()].sort(alpha);
-  const locations = unique([...valuesInUse(doc, "location"), ...doc.settings.declared_locations, ...SEED_LOCATIONS]);
+  const locations = unique(locationOptions(doc));
   const categories = unique(valuesInUse(doc, "category"));
   const shown = (query.trim() === "" ? [...live].sort((a,b) => alpha(a.name,b.name)) : searchItems(live, query))
     .filter((i) => location === "all" || `value:${i.location ?? ""}` === location);
@@ -54,6 +54,7 @@ export function OrganizeSheet(props: {
     try {
       const changes = store.organizeItems([...selected], fields);
       props.onClose();
+      if (props.onApplied) { props.onApplied(changes); return; }
       toast(changes.length === 0 ? "These items already match" : `Updated ${changes.length} ${changes.length === 1 ? "item" : "items"}`,
         changes.length === 0 ? undefined : () => store.undoOrganization(changes));
     } catch (e) { setError(e instanceof Error ? e.message : "Could not organize these items."); }

@@ -547,6 +547,7 @@ export function Banner(props: {
   /** Label for the single action button. */
   action: string;
   onAction: () => void;
+  actionDisabled?: boolean;
   /** When given, a ✕ dismiss button is shown alongside the action. */
   onDismiss?: () => void;
   children: ComponentChildren;
@@ -555,7 +556,7 @@ export function Banner(props: {
     <div class={`banner banner-${props.kind}`} role="status">
       <div class="banner-body">{props.children}</div>
       <div class="banner-actions">
-        <button class="btn btn-primary" type="button" onClick={props.onAction}>
+        <button class="btn btn-primary" type="button" disabled={props.actionDisabled} onClick={props.onAction}>
           {props.action}
         </button>
         {props.onDismiss !== undefined && (

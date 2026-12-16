@@ -128,6 +128,9 @@ export interface Settings {
    *  items already use, so an empty shelf can exist as a zero-count card.
    *  Never referenced by items — removing an entry touches nothing else. */
   declared_locations: string[];
+  /** Optional configured suggestions. Absent uses the original seed names;
+   * suggestions alone never create empty location cards. */
+  location_suggestions?: string[];
   /** Goes into the export envelope. */
   device_label: string;
 }

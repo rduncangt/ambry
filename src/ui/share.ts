@@ -1,192 +1,104 @@
-/**
- * Save an inventory file or an optional dated copy. Prefer a native save
- * picker where available, then the phone's share sheet. iOS never falls
- * back to an unobservable anchor download (PLAN.md §1.1).
- */
-import { exportFilename, type ExportKind } from "../domain/exportImport";
+/** Explicit inventory saves, separate copies and raw snapshot transport. */
+import { useEffect, useState } from "preact/hooks";
+import type { ExportKind } from "../domain/exportImport";
+import { saveInventory } from "../files/exportInventory";
+import { indexedFilePreference, type ChosenFile } from "../files/defaultFile";
+import { fallbackSave } from "../files/fallback";
+import { createFileSaver, type FileResult, type PickerOptions } from "../files/saveFile";
 import type { Store } from "../store/store";
 import type { ShowToast } from "./hooks";
 import { isIOS } from "./sw-client";
 
-export type ExportResult = "saved" | "shared" | "downloaded" | "cancelled" | "failed" | "busy";
+export type ExportResult = FileResult;
+const fileWindow = window as Window & { showSaveFilePicker?: (options: PickerOptions) => Promise<ChosenFile> };
+export function supportsSaveFilePicker(): boolean { return typeof fileWindow.showSaveFilePicker === "function"; }
 
-// The picker is not in TypeScript's Window interface. Keep the surface
-// narrow: no retained handles, second database, or background file writes.
-type SaveFilePicker = (options: {
-  id: string;
-  suggestedName: string;
-  types: { description: string; accept: Record<string, string[]> }[];
-}) => Promise<{ createWritable(): Promise<FileSystemWritableFileStream> }>;
-const fileWindow = window as Window & { showSaveFilePicker?: SaveFilePicker };
+const saver = createFileSaver({
+  picker: supportsSaveFilePicker() ? (options) => fileWindow.showSaveFilePicker!(options) : undefined,
+  preference: indexedFilePreference(),
+  fallback: (text, name) => fallbackSave(text, name, isIOS()),
+});
 
-export function supportsSaveFilePicker(): boolean {
-  return typeof fileWindow.showSaveFilePicker === "function";
+/** Shared busy and destination state, including taps from another view/banner. */
+export function useFileSaveState() {
+  const [state, setState] = useState(saver.getState);
+  useEffect(() => {
+    const unsubscribe = saver.subscribe(() => setState(saver.getState()));
+    setState(saver.getState());
+    return unsubscribe;
+  }, []);
+  return state;
 }
 
-let savingFile = false;
-
-/** One export at a time, including taps from another view or a banner. */
-export async function exportFlow(store: Store, kind: ExportKind = "inventory"): Promise<ExportResult> {
-  return saveFileFlow(async () => {
-    const envelope = store.buildExport();
-    const result = await writeFile(JSON.stringify(envelope, null, 2), exportFilename(new Date(envelope.exported_at), kind));
-    if (result === "saved" || result === "shared" || result === "downloaded") store.recordExport();
-    return result;
-  });
+export async function exportFlow(store: Store, kind: ExportKind = "inventory", changeFile = false): Promise<ExportResult> {
+  return saveInventory(store, saver.save, kind, changeFile);
 }
 
-/** Save snapshot text verbatim, without declaring the live inventory backed up. */
+/** Snapshot bytes never pass through JSON parsing or export bookkeeping. */
 export function saveSnapshotFile(text: string, name: string): Promise<ExportResult> {
-  return saveFileFlow(() => writeFile(text, name, "Ambry snapshot", "ambry-snapshot"));
+  return saver.save({ text, name, description: "Ambry snapshot", pickerId: "ambry-snapshot", routine: false });
 }
 
-async function saveFileFlow(write: () => Promise<ExportResult>): Promise<ExportResult> {
-  if (savingFile) return "busy";
-  savingFile = true;
-  try {
-    return await write();
-  } catch {
-    return "failed";
-  } finally {
-    savingFile = false;
+function failureMessage(result: ExportResult, kind: ExportKind = "inventory"): string | null {
+  if (result.outcome === "cancelled") return "Cancelled — no file was saved";
+  if (result.outcome === "busy") return "A file save is already open";
+  if (result.outcome === "loading") return "Getting your chosen file ready — try Save again shortly";
+  if (result.outcome === "same-default") return "Choose another file for this separate copy. Your default inventory file was not changed.";
+  if (result.outcome === "comparison-failed") return "Could not compare this file with your default. Choose another file and try again; nothing was written.";
+  if (result.outcome === "denied") return "File access was not allowed. Tap Save file to allow access, or use Change file in More.";
+  if (result.outcome === "failed") {
+    if (!supportsSaveFilePicker()) return "Could not save the file — check file sharing or storage access and try again";
+    if (kind === "dated-copy") return "Could not save the dated copy. Try Save a dated copy again and choose a file.";
+    return result.previousName
+      ? "Could not save the file. Try Save file again, or use Change file in More to choose another file."
+      : "Could not save the file. Try Choose file and save in More again.";
   }
-}
-
-/**
- * Shared file transport: save only after the writable closes, or report a
- * completed share/download handoff. Cancellation and failures never reach
- * a second file path on iOS or after a failed native save. The caller owns
- * bookkeeping; raw snapshots never stamp the live inventory as exported.
- */
-async function writeFile(json: string, name: string, description = "Ambry inventory", pickerId = "ambry-inventory"): Promise<ExportResult> {
-  if (supportsSaveFilePicker()) {
-    let handle: Awaited<ReturnType<SaveFilePicker>>;
-    try {
-      // Called before the first await, preserving the initiating tap. The
-      // browser remembers this picker's folder and confirms replacements.
-      handle = await fileWindow.showSaveFilePicker!({
-        id: pickerId,
-        suggestedName: name,
-        types: [{ description, accept: { "application/json": [".json"] } }],
-      });
-    } catch (error) {
-      return error instanceof DOMException && error.name === "AbortError" ? "cancelled" : "failed";
-    }
-    let writable: FileSystemWritableFileStream | undefined;
-    try {
-      writable = await handle.createWritable();
-      await writable.write(json);
-      await writable.close();
-    } catch {
-      // Abort the uncommitted stream if still open. A write/close failure
-      // must not become a second download or clear the backup reminder.
-      try { await writable?.abort(); } catch { /* already closed or errored */ }
-      return "failed";
-    }
-    return "saved";
-  }
-
-  /** One share attempt; "cancelled" only for the user closing the sheet. */
-  const tryShare = async (file: File): Promise<ExportResult> => {
-    try {
-      await navigator.share({ files: [file] });
-      return "shared";
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
-      return "failed";
-    }
-  };
-
-  const jsonFile = new File([json], name, { type: "application/json" });
-  const canShareFiles = typeof navigator.share === "function" && typeof navigator.canShare === "function";
-
-  if (canShareFiles && navigator.canShare({ files: [jsonFile] })) {
-    const first = await tryShare(jsonFile);
-    if (first !== "failed") return first;
-    // iOS: a supported-but-broken share must stay an honest failure — the
-    // anchor path there can drop the download without any signal, and
-    // recording an export that may not exist disarms the staleness nag
-    // (PLAN.md §1.1). Android has no such treachery: fall through.
-    if (isIOS()) return "failed";
-    // Android share sheets widely reject application/json (NotAllowedError
-    // or an empty target list). Same bytes, same .json filename, text/plain
-    // MIME: most sheets accept it. One retry, then the download below.
-    const plainFile = new File([json], name, { type: "text/plain" });
-    if (navigator.canShare({ files: [plainFile] })) {
-      const second = await tryShare(plainFile);
-      if (second !== "failed") return second;
-    }
-  } else if (isIOS()) {
-    // File-sharing unsupported on iOS: the anchor path is not trustworthy
-    // (standalone Safari can drop the download silently) — refuse rather
-    // than record an export that may not exist.
-    return "failed";
-  }
-
-  // A download cannot replace an existing file on our behalf. Keep the
-  // suggested name stable and make that last step explicit in the result.
-  const url = URL.createObjectURL(jsonFile);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // Revoke later, not synchronously — some engines abort the save if the URL
-  // dies before the download pipeline picks it up.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  return "downloaded";
+  return null;
 }
 
 export function snapshotSaveMessage(result: ExportResult): string {
-  if (result === "saved") return "Snapshot file saved";
-  if (result === "shared") return "Snapshot sent to your chosen app";
-  if (result === "downloaded") return "Snapshot download started";
-  if (result === "cancelled") return "Cancelled — no snapshot file was saved";
-  if (result === "busy") return "A file save is already open";
-  return "Could not save the snapshot — check file sharing or storage access and try again";
+  if (result.outcome === "failed") return "Could not save the snapshot — check file sharing or storage access and try again";
+  const failure = failureMessage(result);
+  if (failure) return failure.replace("no file was saved", "no snapshot file was saved");
+  if (result.outcome === "shared") return "Snapshot sent to your chosen app";
+  if (result.outcome === "downloaded") return "Snapshot download started";
+  return "Snapshot file saved";
 }
 
-/**
- * THE export UX: run exportFlow and toast the outcome. Every export button
- * goes through here so no caller can invent its own (possibly dishonest)
- * wording for a cancelled or failed export.
- */
 export function exportMessage(result: ExportResult, kind: ExportKind = "inventory"): string {
+  const failure = failureMessage(result, kind);
+  if (failure) return failure;
   const file = kind === "inventory" ? "Inventory file" : "Dated copy";
-  if (result === "saved") return `${file} saved`;
-  if (result === "shared") return `${file} sent to your chosen app`;
-  if (result === "downloaded") return kind === "inventory"
-    ? "File downloaded — replace the old copy in your usual folder."
-    : "Dated copy downloaded";
-  if (result === "cancelled") return "Cancelled — no file was saved";
-  if (result === "busy") return "A file save is already open";
-  return "Could not save the file — try again";
+  let message = result.outcome === "shared" ? `${file} sent to your chosen app` : result.outcome === "downloaded"
+    ? kind === "inventory" ? "File downloaded — replace the old copy in your usual folder." : "Dated copy downloaded"
+    : `${file} saved`;
+  if (result.remembered === false) {
+    message = result.previousName
+      ? `Saved to “${result.name}”. Could not change your default; “${result.previousName}” is still the default for Save file.`
+      : result.defaultUnknown
+        ? `Saved to “${result.name}”. Could not change the remembered file. Check the filename in More before saving again.`
+        : `Saved to “${result.name}”. Could not remember it; choose it again next time.`;
+  }
+  if (result.earlierPantry) message += " This copy is from before you replaced the pantry; save the current pantry again.";
+  return message;
 }
 
 export async function doExportWithToast(
-  store: Store, toast: ShowToast, kind: ExportKind = "inventory",
+  store: Store, toast: ShowToast, kind: ExportKind = "inventory", changeFile = false,
 ): Promise<ExportResult> {
-  const result = await exportFlow(store, kind);
+  const result = await exportFlow(store, kind, changeFile);
   toast(exportMessage(result, kind));
   return result;
 }
 
-/**
- * Open the file picker via a hidden input. Resolves null on cancel (the
- * "cancel" event; engines without it simply leave the promise pending, which
- * is harmless — the input is re-created per call).
- */
+/** Neutral cancellation and retryable file reads are shared by restore entry points. */
 export function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = accept;
     input.style.display = "none";
-    const done = (file: File | null): void => {
-      input.remove();
-      resolve(file);
-    };
+    const done = (file: File | null): void => { input.remove(); resolve(file); };
     input.addEventListener("change", () => done(input.files?.[0] ?? null));
     input.addEventListener("cancel", () => done(null));
     document.body.appendChild(input);
@@ -194,7 +106,4 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
-/** Read a picked file as text. */
-export function readText(file: File): Promise<string> {
-  return file.text();
-}
+export function readText(file: File): Promise<string> { return file.text(); }

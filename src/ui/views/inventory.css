@@ -237,7 +237,7 @@
   font-size: 15px;
 }
 
-.inv-organize { margin-top: var(--s1); }
+.inv-organize { margin-top: var(--s1); width: 100%; min-height: 44px; }
 .organize-form { display: flex; flex-direction: column; gap: var(--s3); }
 .organize-field { display: flex; flex-direction: column; gap: var(--s1); }
 .organize-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }

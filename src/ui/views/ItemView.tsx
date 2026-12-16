@@ -14,11 +14,10 @@ import { rungValue } from "../../domain/ladder";
 import { historyFor, planMerge } from "../../domain/merge";
 import { duplicateCandidates, searchItems } from "../../domain/search";
 import { planPackageResize, planUnitChange, toPreciseUnit } from "../../domain/units";
-import { creationUnitOptions, purchaseRhythm, resolveVocabValue, valuesInUse } from "../../store/selectors";
+import { creationUnitOptions, locationOptions as allLocationOptions, purchaseRhythm, resolveVocabValue, valuesInUse } from "../../store/selectors";
 import type { CreateItemInput } from "../../store/store";
 import {
   COMMON_UNITS,
-  SEED_LOCATIONS,
   now,
   type AmbryDoc,
   type Item,
@@ -1052,7 +1051,7 @@ function ItemBody(props: { item: Item; doc: AmbryDoc }) {
         <PickerRow
           label="Location"
           value={item.location}
-          options={[...SEED_LOCATIONS, ...valuesInUse(doc, "location"), ...doc.settings.declared_locations]}
+          options={allLocationOptions(doc)}
           onPick={(v) => store.editItem(item.id, { location: v })}
         />
         <PickerRow
@@ -1387,7 +1386,7 @@ export function CreateSheet() {
   // chipOptions union also keeps a value fresh from the New… prompt visible
   // and lit — it is in no list until this item saves.
   const locationOptions = chipOptions(
-    [...SEED_LOCATIONS, ...valuesInUse(doc, "location"), ...doc.settings.declared_locations],
+    allLocationOptions(doc),
     location,
   );
   const categoryOptions = chipOptions(valuesInUse(doc, "category"), category);

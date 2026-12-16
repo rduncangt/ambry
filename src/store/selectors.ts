@@ -6,6 +6,7 @@
 import { sortEventsNewestFirst } from "../domain/history";
 import { historyFor } from "../domain/merge";
 import { isCartExtra, isCartItem } from "../domain/shopping";
+import { organizationValues } from "../domain/vocabulary";
 import type { AmbryDoc, Item, ShoppingExtra, HistoryEvent } from "../types";
 import { COMMON_UNITS, EXPORT_NAG_DAYS, EXPORT_NAG_WRITES } from "../types";
 
@@ -208,6 +209,11 @@ export function valuesInUse(doc: AmbryDoc, field: "category" | "location" | "uni
     if (v !== null && v.trim() !== "") values.add(v);
   }
   return [...values].sort(alpha);
+}
+
+/** All current location choices, including configured suggestions and empty shelves. */
+export function locationOptions(doc: AmbryDoc): string[] {
+  return organizationValues(doc, "location", true);
 }
 
 /** Full creation choices: common units first, then all live pantry units.

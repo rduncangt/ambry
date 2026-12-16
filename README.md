@@ -1,8 +1,7 @@
 # Ambry
 
-A pantry inventory and shopping list for Android and iPhone. Keep track of what
-you have, find what needs buying, and add purchases to your pantry when you check
-out.
+A pantry inventory and shopping list for Android and iPhone. Track your stock,
+plan shopping, and add purchases to your pantry at checkout.
 
 **[Open Ambry](https://ambry.sciomedes.com)**
 
@@ -13,16 +12,14 @@ app on your device. Once loaded, Ambry can be used offline.
 
 1. Open [Ambry](https://ambry.sciomedes.com) in your phone's browser. Installation
    is optional.
-2. To add Ambry to your home screen, look in your browser's menu or share controls
-   for **Install** or **Add to Home Screen**, if available. Follow the prompts,
-   then open the Ambry icon before entering your pantry. Options vary by device
-   and browser.
-3. Choose **Start empty**, or **Start with the starter pantry** for common items
-   you can count as you go. If you already have an inventory file, choose
-   **Restore backup** instead.
+2. If available, use **Install** or **Add to Home Screen** in the browser's menu
+   or share controls. Follow the prompts, then open Ambry's icon before entering
+   your pantry. Options vary by browser and device.
+3. Choose **Start empty**, **Start with the starter pantry** for common items,
+   or **Restore backup** if you have an inventory file.
 
 Different browsers and installed apps may keep separate pantry data. Return
-through the same browser or app each time.
+through the same browser or app.
 
 ## Find and add items
 
@@ -37,6 +34,10 @@ An exact match still offers **Create “name” anyway**.
 Choose **Count (individual items)** for things like four beets or four oranges.
 The **Unit & package** section also has a full unit selector, **Add new unit…**,
 and optional **Package size**. Saved counts do not expire.
+
+Open **Locations & categories** in **Pantry** or **More**. **Rename** updates
+all items using a name, including deleted items; existing names stay separate.
+**Edit multiple items** lets you move or recategorize selected items together.
 
 ![Pantry search with matching sample items and Create directly below the search field.](docs/images/pantry-search.png)
 
@@ -58,14 +59,17 @@ Use the cart-minus button to return an item to **To buy** without changing stock
 
 ## Keep an inventory file
 
-In **More**, choose **Save inventory file** the first time, then
-**Update inventory file** for later copies. The regular filename is
-`ambry-inventory.json`; it includes your pantry, shopping list and history.
+Use **Save file** in **Pantry** or **Shopping**, or **More → Inventory file**.
+The suggested `ambry-inventory.json` includes pantry, shopping list and history.
 
-Depending on your device and browser, Ambry opens a save or share dialog, or
-starts a download. Choose a destination folder when offered. For updates, use
-the same folder and replace the old file. If a download creates another copy,
-move it to your chosen folder and replace the previous `ambry-inventory.json`.
+Where supported, **Choose file and save…** remembers a default on this device.
+**Save file** updates it, with permission prompts when needed. **More** shows
+its filename; **Change file…** chooses and saves another. This choice stays
+outside your inventory files.
+
+Other browsers open a share/save dialog or download each time. Choose a
+destination when offered; use the same folder and replace the old file. Move
+any downloaded duplicate over your previous `ambry-inventory.json`.
 For an optional dated backup, use **Keep a separate copy → Save a dated copy**.
 
 Edits save on your device; they do not automatically update this external file.
