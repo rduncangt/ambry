@@ -7,10 +7,28 @@ import { sortEventsNewestFirst } from "../domain/history";
 import { historyFor } from "../domain/merge";
 import { isCartExtra, isCartItem } from "../domain/shopping";
 import { organizationValues } from "../domain/vocabulary";
-import type { AmbryDoc, Item, ShoppingExtra, HistoryEvent } from "../types";
+import type { AmbryDoc, Item, ShoppingExtra, HistoryEvent, Settings } from "../types";
 import { COMMON_UNITS, EXPORT_NAG_DAYS, EXPORT_NAG_WRITES } from "../types";
 
 const DAY_MS = 86_400_000;
+
+export type InventoryCopyState = "unrecorded" | "changed" | "unchanged";
+
+/** Local bookkeeping only: no assertion about an external file's current contents.
+ * A copy includes the existing save/download/share and dated-copy outcomes.
+ * Dates are validated, never compared with the clock or used as a deadline. */
+export function inventoryCopyState(settings: Pick<Settings, "last_export_at" | "writes_since_export">): InventoryCopyState {
+  const stamp = settings.last_export_at;
+  if (typeof stamp !== "string") return "unrecorded";
+  const parts = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(?:Z|[+-]\d{2}:\d{2})$/.exec(stamp);
+  if (!parts || !Number.isFinite(Date.parse(stamp))) return "unrecorded";
+  // Validate the written calendar/time independently of its offset. Date.parse
+  // alone normalizes impossible days, and even accepts numeric strings as dates.
+  const calendar = `${parts[1]}.${(parts[2] ?? "").padEnd(3, "0").slice(0, 3)}Z`;
+  const parsed = new Date(calendar);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString() !== calendar) return "unrecorded";
+  return settings.writes_since_export > 0 ? "changed" : "unchanged";
+}
 
 /** ISO strings compare correctly as plain strings; null sorts as oldest. */
 function isoAsc(a: string | null, b: string | null): number {
