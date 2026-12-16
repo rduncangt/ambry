@@ -40,6 +40,8 @@ import { resolveVocabValue, valuesInUse } from "./selectors";
 import { planOrganization, planOrganizationUndo, type OrganizationChange, type OrganizationFields } from "../domain/organize";
 import { planCheckout, validShoppingAmount } from "../domain/shopping";
 
+import { locationSuggestions, planVocabularyRename, type OrganizationField } from "../domain/vocabulary";
+
 export const COALESCE_MS = 2000;
 export const SAVE_DEBOUNCE_MS = 100;
 
@@ -117,6 +119,8 @@ export interface Store {
   /** Change location/category for the selection in one commit; return undo data. */
   organizeItems(ids: string[], fields: OrganizationFields): OrganizationChange[];
   undoOrganization(changes: OrganizationChange[]): void;
+  /** Rename a vocabulary value everywhere, including soft-deleted items. No stock/history changes. */
+  renameOrganization(field: OrganizationField, from: string, to: string): string;
   /** Soft delete. Emits `delete` (qty_before = qty_after = quantity). */
   softDelete(id: string): void;
   /**
@@ -627,6 +631,27 @@ export function createStore(
       const changes = planOrganization(doc.items, ids, fields, doc.settings.declared_locations);
       commitOrganization(changes);
       return changes;
+    },
+
+    renameOrganization(field, from, to) {
+      const plan = planVocabularyRename(doc, field, from, to);
+      if (!plan.changed) return plan.name;
+      const ids = new Set(plan.ids);
+      const at = nowFn();
+      for (const item of doc.items) {
+        if (!ids.has(item.id)) continue;
+        item[field] = plan.name;
+        item.updated_at = at;
+      }
+      if (field === "location") {
+        doc.settings.declared_locations = plan.declaredLocations;
+        // Only materialize configuration when a suggestion actually changes.
+        if (JSON.stringify(plan.suggestions) !== JSON.stringify(locationSuggestions(doc))) {
+          doc.settings.location_suggestions = plan.suggestions;
+        }
+      }
+      committed();
+      return plan.name;
     },
 
     undoOrganization(changes) {

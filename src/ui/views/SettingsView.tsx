@@ -17,12 +17,18 @@ import { doExportWithToast, exportMessage, pickFile, readText, saveSnapshotFile,
 import { isIOS, isStandalone } from "../sw-client";
 import { UpdateControls } from "../UpdateControls";
 import "./settings.css";
+import { OrganizationManager } from "./OrganizationManager";
 
 export function SettingsView() {
+  const [organizing, setOrganizing] = useState(false);
   return (
     <section class="view">
       <h1 class="view-title">More</h1>
       <InventoryFileSection />
+      <section class="settings-section">
+        <button class="btn btn-big" type="button" onClick={() => setOrganizing(true)}>Locations & categories</button>
+      </section>
+      {organizing && <OrganizationManager onClose={() => setOrganizing(false)} />}
       <ReconcileSection />
       <InstallSection />
       <HousekeepingSection />

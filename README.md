@@ -38,6 +38,10 @@ Choose **Count (individual items)** for things like four beets or four oranges.
 The **Unit & package** section also has a full unit selector, **Add new unit…**,
 and optional **Package size**. Saved counts do not expire.
 
+Open **Locations & categories** in **Pantry** or **More**. **Rename** updates
+all items using a name, including deleted items; existing names stay separate.
+**Edit multiple items** lets you move or recategorize selected items together.
+
 ![Pantry search with matching sample items and Create directly below the search field.](docs/images/pantry-search.png)
 
 *Search and creation share one place. All screenshots use a sample pantry.*
