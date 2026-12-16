@@ -14,8 +14,8 @@
 }
 .inv-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 .inv-context-title {
-  flex: 1 1 5rem;
-  min-width: min(5rem, 100%);
+  flex: 1 1 4.5rem;
+  min-width: min(4.5rem, 100%);
   font-size: 1.125rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
