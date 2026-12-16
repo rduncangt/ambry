@@ -39,7 +39,6 @@ import { planPackageResize, planUnitChange, type UnitChangePlan } from "../domai
 import { resolveVocabValue, valuesInUse } from "./selectors";
 import { planOrganization, planOrganizationUndo, type OrganizationChange, type OrganizationFields } from "../domain/organize";
 import { planCheckout, validShoppingAmount } from "../domain/shopping";
-
 import { locationSuggestions, planVocabularyRename, type OrganizationField } from "../domain/vocabulary";
 
 export const COALESCE_MS = 2000;
@@ -258,8 +257,8 @@ export interface Store {
   // -- backup / lifecycle --------------------------------------------------
   /** Envelope for the share sheet; does NOT mark exported (only a completed share does). */
   buildExport(): ExportEnvelope;
-  /** Stamp last_export_at, zero writes_since_export. */
-  recordExport(): void;
+  /** Record only the captured copy; later edits stay unprotected. False after a pantry replacement. */
+  recordExport(envelope: ExportEnvelope): boolean;
   /**
    * Gated replace: snapshot the current doc first ("pre-import-<iso>"), then
    * persist the (already migrated) new doc; ONLY a successful persist swaps
@@ -312,6 +311,10 @@ export function createStore(
 
   const loaded = loadDoc(adapter);
   let doc = loaded.doc;
+  let generation = 0;
+  let editRevision = 0;
+  let recordedRevision = -1;
+  const exports = new WeakMap<ExportEnvelope, { generation: number; revision: number }>();
   const extraRemovals = new Map<string, ExtraRemoval>();
   const status: BootStatus = loaded.status;
 
@@ -395,7 +398,7 @@ export function createStore(
   function committed(countWrite = true): void {
     // writes_since_export is the export-nag's data-at-risk meter; pruning and
     // export bookkeeping pass false because they are not human edits at risk.
-    if (countWrite) doc.settings.writes_since_export += 1;
+    if (countWrite) { doc.settings.writes_since_export += 1; editRevision += 1; }
     notify();
     scheduleSave();
   }
@@ -1049,13 +1052,20 @@ export function createStore(
     buildExport() {
       // Read-only: only a COMPLETED share marks the doc exported, so an
       // abandoned share sheet cannot silently reset the nag.
-      return buildEnvelope(doc, nowFn());
+      const envelope = buildEnvelope(structuredClone(doc), nowFn());
+      exports.set(envelope, { generation, revision: editRevision });
+      return envelope;
     },
 
-    recordExport() {
+    recordExport(envelope) {
+      const capture = exports.get(envelope);
+      exports.delete(envelope);
+      if (!capture || capture.generation !== generation || capture.revision < recordedRevision) return false;
+      recordedRevision = capture.revision;
       doc.settings.last_export_at = nowFn();
-      doc.settings.writes_since_export = 0;
+      doc.settings.writes_since_export = editRevision - capture.revision;
       committed(false);
+      return true;
     },
 
     importReplace(newDoc) {
@@ -1085,6 +1095,9 @@ export function createStore(
         return { ok: false };
       }
       doc = newDoc;
+      generation += 1;
+      editRevision = 0;
+      recordedRevision = -1;
       extraRemovals.clear();
       // Reset save tracking: storage now holds exactly this doc, so nothing
       // is dirty, a pending debounce would only re-save it, and any earlier
@@ -1192,6 +1205,7 @@ export function createStore(
         return { ok: false, error: "Checkout could not be saved. Your cart is still here — free storage and try again." };
       }
       doc = next;
+      editRevision += 1;
       extraRemovals.clear(); // a finished trip retires all prior Undo receipts
       if (saveTimer !== null) clearTimeout(saveTimer);
       saveTimer = null;

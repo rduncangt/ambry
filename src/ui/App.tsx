@@ -18,7 +18,7 @@ import {
   useStore,
   useToast,
 } from "./hooks";
-import { doExportWithToast } from "./share";
+import { doExportWithToast, useFileSaveState } from "./share";
 import { isIOS, isStandalone, subscribeUpdate } from "./sw-client";
 import { InventoryView } from "./views/InventoryView";
 import { CreateSheet, ItemView } from "./views/ItemView";
@@ -59,6 +59,7 @@ function Root() {
 }
 
 function Shell() {
+  const fileState = useFileSaveState();
   const store = useStore();
   const doc = useDoc();
   const nav = useNav();
@@ -113,7 +114,7 @@ function Shell() {
           </Banner>
         )}
         {store.saveError() && (
-          <Banner kind="warn" action="Save file" onAction={() => void doExportWithToast(store, toast)}>
+          <Banner kind="warn" action="Save file" actionDisabled={fileState.busy || !fileState.ready} onAction={() => void doExportWithToast(store, toast)}>
             <strong>Storage full — changes are NOT being saved.</strong> Save your inventory file now,
             then free space by deleting old snapshots in More → Housekeeping.
           </Banner>
@@ -136,7 +137,7 @@ function Shell() {
           // half-sentence above the sticky Pantry header. The what's-at-risk
           // sentence lives in Settings next to the same numbers; the banner
           // names whichever threshold actually fired (age or write count).
-          <Banner kind="warn" action="Save file" onAction={() => void doExportWithToast(store, toast)}>
+          <Banner kind="warn" action="Save file" actionDisabled={fileState.busy || !fileState.ready} onAction={() => void doExportWithToast(store, toast)}>
             {bannerCopy(doc, nowIso)}
           </Banner>
         )}

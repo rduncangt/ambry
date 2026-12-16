@@ -39,6 +39,7 @@ import { useDoc, useNav, useStore, useToast } from "../hooks";
 import "./inventory.css";
 import { AddLocationSheet, OrganizationManager } from "./OrganizationManager";
 import { vocabularyKey } from "../../domain/vocabulary";
+import { SaveFileButton } from "../SaveFileButton";
 
 /** " · "-joined non-empty caption parts, or null so the row-sub line is
  *  omitted entirely (no empty second line inflating row height). */
@@ -218,14 +219,14 @@ export function InventoryView() {
             <button class="back-btn" type="button" onClick={closeLocation}>
               ‹ Locations
             </button>
-            <h1 class="view-title">{capFirst(open.location ?? "elsewhere")}</h1>
+            <div class="file-heading"><h1 class="view-title">{capFirst(open.location ?? "elsewhere")}</h1><SaveFileButton /></div>
             <p class="sticky-caption muted">
               {openLive.counted.length} of {openLive.counted.length + openLive.uncounted.length}{" "}
               counted
             </p>
           </>
         ) : (
-          <h1 class="view-title">Pantry</h1>
+          <div class="file-heading"><h1 class="view-title">Pantry</h1><SaveFileButton /></div>
         )}
         <button class="btn inv-organize" type="button" onClick={() => setOrganizing(true)}>Locations & categories</button>
       </header>

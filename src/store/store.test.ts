@@ -1039,7 +1039,7 @@ describe("export / import round-trip", () => {
     expect(store.getDoc().settings.last_export_at).toBeNull();
     expect(store.getDoc().settings.writes_since_export).toBe(2);
 
-    store.recordExport();
+    store.recordExport(envelope);
     expect(store.getDoc().settings.last_export_at).toBe("2026-08-27T12:00:05.000Z");
     expect(store.getDoc().settings.writes_since_export).toBe(0);
   });

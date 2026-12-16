@@ -8,6 +8,7 @@ import { now, type Item, type ShoppingExtra } from "../../types";
 import { CartMinusIcon, CartPlusIcon, InlineQtyInput, qtyLines, Stepper, TrashIcon } from "../components";
 import { useDoc, useNav, useStore, useToast } from "../hooks";
 import "./shopping.css";
+import { SaveFileButton } from "../SaveFileButton";
 
 export function ShoppingView() {
   const doc = useDoc();
@@ -32,7 +33,7 @@ export function ShoppingView() {
 
   return (
     <section class="view">
-      <header class="sticky-head"><h1 class="view-title">Shopping</h1></header>
+      <header class="sticky-head"><div class="file-heading"><h1 class="view-title">Shopping</h1><SaveFileButton /></div></header>
       {list.toBuy.length === 0 ? (
         <p class="shop-empty">
           {cartCount > 0 ? "No pantry items left to pick up — review your cart below." :

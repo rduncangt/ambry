@@ -13,7 +13,7 @@ import { liveItems } from "../../store/selectors";
 import { now, type AmbryDoc } from "../../types";
 import { APP_VERSION } from "../../version";
 import { useDoc, useNav, useStore, useToast } from "../hooks";
-import { doExportWithToast, exportMessage, pickFile, readText, saveSnapshotFile, snapshotSaveMessage, supportsSaveFilePicker, type ExportResult } from "../share";
+import { doExportWithToast, exportMessage, pickFile, readText, saveSnapshotFile, snapshotSaveMessage, supportsSaveFilePicker, useFileSaveState, type ExportResult } from "../share";
 import { isIOS, isStandalone } from "../sw-client";
 import { UpdateControls } from "../UpdateControls";
 import "./settings.css";
@@ -186,6 +186,8 @@ function InventoryFileSection() {
   const store = useStore();
   const doc = useDoc();
   const toast = useToast();
+  const fileState = useFileSaveState();
+  const nativePicker = supportsSaveFilePicker();
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<ExportKind | null>(null);
@@ -197,12 +199,12 @@ function InventoryFileSection() {
   const changes = settings.writes_since_export;
   const hasCopy = settings.last_export_at !== null;
 
-  async function save(kind: ExportKind): Promise<void> {
+  async function save(kind: ExportKind, changeFile = false): Promise<void> {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(kind);
     setResult(null);
-    const outcome = await doExportWithToast(store, toast, kind);
+    const outcome = await doExportWithToast(store, toast, kind, changeFile);
     setResult({ outcome, kind });
     setSaving(null);
     savingRef.current = false;
@@ -239,7 +241,8 @@ function InventoryFileSection() {
       <h2 class="settings-h">Inventory file</h2>
       <div class="settings-file-card">
         <div>
-          <div class="settings-file-name">{INVENTORY_FILENAME}</div>
+          <p class="settings-note">{nativePicker && fileState.defaultName ? "Default file" : "Suggested filename"}</p>
+          <div class="settings-file-name">{fileState.defaultName ?? INVENTORY_FILENAME}</div>
           <p class="settings-note">One file to keep up to date. Includes your pantry, shopping list and history.</p>
         </div>
         <div class="settings-file-status">
@@ -249,17 +252,21 @@ function InventoryFileSection() {
         <button
           class="btn btn-primary btn-big"
           type="button"
-          disabled={saving !== null}
+          disabled={fileState.busy || !fileState.ready}
           onClick={() => void save("inventory")}
         >
-          {saving === "inventory" ? "Saving…" : hasCopy ? "Update inventory file" : "Save inventory file"}
+          {saving === "inventory" ? "Saving…" : !fileState.ready ? "Loading file…" : nativePicker && !fileState.defaultName ? "Choose file and save…" : "Save file"}
         </button>
+        {nativePicker && fileState.defaultName && <button class="btn" type="button" disabled={fileState.busy}
+          onClick={() => void save("inventory", true)}>Change file…</button>}
+        {fileState.loadFailed && <p class="settings-error" role="alert">Could not load your default file on this device. Choose a file and save to set it again.</p>}
         <p class="settings-note">
-          {supportsSaveFilePicker()
-            ? "Choose your existing file to replace it, or create it the first time. A cloud folder keeps it available on your other devices."
+          {nativePicker
+            ? fileState.defaultName ? "Save file updates this file. Your browser may ask you to allow access again. Change file chooses and saves another file."
+              : "Choose your existing file to replace it, or create it the first time. Ambry remembers your choice on this device; files change only when you tap Save file."
             : isIOS()
-              ? <>Choose <strong>Save to Files</strong>, use the same folder, then <strong>Replace</strong> when asked. iCloud Drive keeps a copy off this phone.</>
-              : "Save to the same folder and replace the old file when asked. If your browser downloads a separate copy, move it over the old one."}
+              ? <>Your browser asks where to save. Choose <strong>Save to Files</strong>, use the same folder, then <strong>Replace</strong> when asked.</>
+              : "Your browser asks where to save or downloads a copy. Use the same folder and replace the old copy. If a download creates a separate copy, move it over the old one."}
         </p>
       </div>
       <p class="settings-note settings-file-local">Changes stay in Ambry as you go. Update this file when you want a fresh copy outside the app.</p>
@@ -268,14 +275,14 @@ function InventoryFileSection() {
         <summary>Keep a separate copy</summary>
         <div class="settings-stack">
           <p class="settings-note">Save this version with a date in the filename, so you can keep it alongside your regular inventory file.</p>
-          <button class="btn" type="button" disabled={saving !== null} onClick={() => void save("dated-copy")}>
+          <button class="btn" type="button" disabled={fileState.busy || !fileState.ready} onClick={() => void save("dated-copy")}>
             {saving === "dated-copy" ? "Saving…" : "Save a dated copy"}
           </button>
         </div>
       </details>
       {result !== null && (
-        <p class={result.outcome === "failed" ? "settings-error settings-file-result" : "settings-note settings-file-result"}
-          role={result.outcome === "failed" ? "alert" : "status"}>
+        <p class={["failed", "denied", "same-default", "comparison-failed"].includes(result.outcome.outcome) ? "settings-error settings-file-result" : "settings-note settings-file-result"}
+          role={["failed", "denied", "same-default", "comparison-failed"].includes(result.outcome.outcome) ? "alert" : "status"}>
           {exportMessage(result.outcome, result.kind)}
         </p>
       )}
@@ -283,7 +290,7 @@ function InventoryFileSection() {
       <div class="settings-stack settings-file-restore">
         {pending === null && (
           <>
-            <button class="btn" type="button" disabled={saving !== null} onClick={() => void chooseImport()}>
+            <button class="btn" type="button" disabled={fileState.busy} onClick={() => void chooseImport()}>
               Restore from a file…
             </button>
             <p class="settings-note">Use an inventory file or an older backup to replace this pantry. You’ll review it before anything changes.</p>
@@ -377,6 +384,7 @@ function snapshotLabel(key: string): string {
 }
 
 function HousekeepingSection() {
+  const fileState = useFileSaveState();
   const store = useStore();
   const doc = useDoc();
   const toast = useToast();
@@ -444,9 +452,9 @@ function HousekeepingSection() {
     // Save the original bytes, including damaged JSON, through the same
     // guarded picker/share/download paths as inventory files. No export stamp.
     const result = await saveSnapshotFile(text, `${key}.json`);
-    if (result === "cancelled") return;
+    if (result.outcome === "cancelled") return;
     const message = snapshotSaveMessage(result);
-    if (result === "failed") setSnapError(message);
+    if (["failed", "denied", "same-default", "comparison-failed"].includes(result.outcome)) setSnapError(message);
     else toast(message);
   }
 
@@ -548,7 +556,7 @@ function HousekeepingSection() {
                   <span>{Math.max(1, Math.round(s.bytes / 1024))} KB</span>
                 </div>
                 <div class="settings-snap-acts">
-                  <button class="btn" type="button" onClick={() => void shareSnapshot(s.key)}>
+                  <button class="btn" type="button" disabled={fileState.busy || !fileState.ready} onClick={() => void shareSnapshot(s.key)}>
                     Share…
                   </button>
                   <button class="btn" type="button" onClick={() => restoreSnapshot(s.key)}>
