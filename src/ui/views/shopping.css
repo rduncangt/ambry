@@ -30,6 +30,12 @@
    not app chrome), enough to mark the shelf boundary on a walk without
    competing with item names. */
 .shop-cat-title {
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + var(--shop-header-h, 0px));
+  z-index: 20;
+  background: var(--bg);
+  padding-block: var(--s1);
+  overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);

@@ -116,7 +116,7 @@ function Shell() {
         {store.saveError() && (
           <Banner kind="warn" action="Save file" actionDisabled={fileState.busy || !fileState.ready} onAction={() => void doExportWithToast(store, toast)}>
             <strong>Storage full — changes are NOT being saved.</strong> Save your inventory file now,
-            then free space by deleting old snapshots in More → Housekeeping.
+            then free space by deleting old snapshots in Settings → Housekeeping.
           </Banner>
         )}
         {applyUpdate !== null && (
@@ -150,10 +150,10 @@ function Shell() {
         {nav.view === "reconcile" && (
           <div>
             {/* Standalone mode has no browser chrome: every screen needs an
-                in-app way back. Reconcile is reached from More. */}
+                in-app way back. Reconcile is reached from Settings. */}
             <header class="screen-head">
               <button class="back-btn" type="button" onClick={() => nav.setView("more")}>
-                ‹ More
+                ‹ Settings
               </button>
             </header>
             <ReconcileView />
@@ -190,11 +190,11 @@ function Shell() {
         </button>
         <button
           type="button"
-          // Reconcile lives under More, so More stays lit while walking shelves.
+          // Reconcile lives under Settings, so that tab stays lit while walking shelves.
           class={tabClass(nav.view === "more" || nav.view === "reconcile")}
           onClick={() => nav.setView("more")}
         >
-          More
+          Settings
           {/* Subtle export-nag chip at badge level (banner level shows both). */}
           {nag !== "none" && <span class="tab-dot" title="Backup recommended" />}
         </button>

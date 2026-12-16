@@ -1,7 +1,7 @@
 /** Shopping is two steps: stage what is in the cart, then check out.
  *  Staging, amount edits and put-back never change pantry stock or history.
  *  The saved cart survives navigation, app restarts and overnight trips. */
-import { useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { fmtAge, fmtAgeShort, fmtLevel, fmtQty, isUncounted, parseDec } from "../../domain/format";
 import { groupByCategory, shoppingList } from "../../store/selectors";
 import { now, type Item, type ShoppingExtra } from "../../types";
@@ -11,6 +11,18 @@ import "./shopping.css";
 import { SaveFileButton } from "../SaveFileButton";
 
 export function ShoppingView() {
+  const root = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const page = root.current;
+    const heading = header.current;
+    if (!page || !heading) return;
+    const measure = () => page.style.setProperty("--shop-header-h", `${Math.ceil(heading.getBoundingClientRect().height)}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, []);
   const doc = useDoc();
   const store = useStore();
   const toast = useToast();
@@ -32,8 +44,8 @@ export function ShoppingView() {
   };
 
   return (
-    <section class="view">
-      <header class="sticky-head"><div class="file-heading"><h1 class="view-title">Shopping</h1><SaveFileButton /></div></header>
+    <section class="view" ref={root}>
+      <header class="sticky-head" ref={header}><div class="file-heading"><h1 class="view-title">Shopping</h1><SaveFileButton /></div></header>
       {list.toBuy.length === 0 ? (
         <p class="shop-empty">
           {cartCount > 0 ? "No pantry items left to pick up — review your cart below." :

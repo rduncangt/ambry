@@ -1,6 +1,6 @@
 /**
- * The "More" tab: backup gets top billing (PLAN.md §1.1 — export/import IS
- * the durability system), then the reconcile entry, install status,
+ * Settings: organization is easy to find, followed by inventory files
+ * (PLAN.md §1.1 — export/import IS the durability system), reconcile, install,
  * housekeeping, and about. Every write goes through Store commands
  * (AGENTS.md rule 1); import is the gated whole-file REPLACE with the
  * §1.3 staleness guard — and snapshot restores reuse the same gate.
@@ -23,12 +23,12 @@ export function SettingsView() {
   const [organizing, setOrganizing] = useState(false);
   return (
     <section class="view">
-      <h1 class="view-title">More</h1>
-      <InventoryFileSection />
+      <h1 class="view-title">Settings</h1>
       <section class="settings-section">
         <button class="btn btn-big" type="button" onClick={() => setOrganizing(true)}>Locations & categories</button>
       </section>
       {organizing && <OrganizationManager onClose={() => setOrganizing(false)} />}
+      <InventoryFileSection />
       <ReconcileSection />
       <InstallSection />
       <HousekeepingSection />
@@ -263,7 +263,7 @@ function InventoryFileSection() {
         <p class="settings-note">
           {nativePicker
             ? fileState.defaultName ? "Save file updates this file. Your browser may ask you to allow access again. Change file chooses and saves another file."
-              : "Choose your existing file to replace it, or create it the first time. Ambry remembers your choice on this device; files change only when you tap Save file."
+              : "Choose your existing file to replace it, or create it the first time. Ambry remembers your choice on this device. Saving is always explicit."
             : isIOS()
               ? <>Your browser asks where to save. Choose <strong>Save to Files</strong>, use the same folder, then <strong>Replace</strong> when asked.</>
               : "Your browser asks where to save or downloads a copy. Use the same folder and replace the old copy. If a download creates a separate copy, move it over the old one."}
@@ -498,7 +498,7 @@ function HousekeepingSection() {
     snapshots = store.listSnapshots();
   } catch {
     // Storage access itself can throw (private mode, blocked site data);
-    // an empty list beats a crashed More tab.
+    // an empty list beats a crashed Settings tab.
     snapshots = [];
   }
 

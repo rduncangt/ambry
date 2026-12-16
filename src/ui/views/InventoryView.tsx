@@ -23,7 +23,7 @@
  * All of this is component state on purpose: tab switches may reset it
  * (PLAN.md §5 — no launch-state memory).
  */
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { fmtAge } from "../../domain/format";
 import { fold, normalKey } from "../../domain/normalize";
 import { duplicateCandidates, searchItems } from "../../domain/search";
@@ -124,6 +124,8 @@ export function InventoryView() {
   const nav = useNav();
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
+  const contextHeading = useRef<HTMLHeadingElement>(null);
+  const focusAfterBack = useRef(false);
   const [organizing, setOrganizing] = useState(false);
   /** Which shelf is open. Outer null = the card directory; the wrapper
    *  exists because the "elsewhere" bucket IS the null location, so a bare
@@ -173,8 +175,23 @@ export function InventoryView() {
     setShowUncounted(false);
   };
 
-  // Search ranges over ALL items, so its header (and the default state's)
-  // is the screen's own; only a non-searching open location retitles it.
+  const contextTitle = searching ? "All items" : open !== null ? capFirst(open.location ?? "elsewhere") : "Pantry";
+  const backLabel = searching && open !== null ? `Back to ${capFirst(open.location ?? "elsewhere")}` : "Back to locations";
+  const goBack = (): void => {
+    focusAfterBack.current = true;
+    searchInput.current?.blur();
+    if (searching) setQuery("");
+    else closeLocation();
+  };
+  useLayoutEffect(() => {
+    // Only an explicit Back action moves focus here. Typing never does.
+    if (!focusAfterBack.current) return;
+    focusAfterBack.current = false;
+    contextHeading.current?.focus({ preventScroll: true });
+  }, [searching, open]);
+
+  // Search ranges over ALL items and is labelled accordingly; only a
+  // non-searching open location supplies the shelf-specific count caption.
   // openLive feeds the caption (progress should move as you count); the rows
   // render from the visit-frozen partition, which deliberately does not.
   const openLive = open !== null && !searching ? itemsInLocation(doc, open.location) : null;
@@ -207,33 +224,19 @@ export function InventoryView() {
 
   return (
     <section class="view inv-view">
-      {/* The heading can scroll away, leaving room for results above the
-          keyboard. Other screens retain their existing sticky headers. */}
-      <header class="inv-head">
-        {openLive !== null && open !== null ? (
-          <>
-            {/* "‹ Locations", not "‹ Pantry": directly above a location
-                titled "Pantry" (the physical closet) the tab's name would
-                mean two different places in one breath — the label names
-                the card directory this returns to. */}
-            <button class="back-btn" type="button" onClick={closeLocation}>
-              ‹ Locations
-            </button>
-            <div class="file-heading"><h1 class="view-title">{capFirst(open.location ?? "elsewhere")}</h1><SaveFileButton /></div>
-            <p class="sticky-caption muted">
-              {openLive.counted.length} of {openLive.counted.length + openLive.uncounted.length}{" "}
-              counted
-            </p>
-          </>
-        ) : (
-          <div class="file-heading"><h1 class="view-title">Pantry</h1><SaveFileButton /></div>
-        )}
-        <button class="btn inv-organize" type="button" onClick={() => setOrganizing(true)}>Locations & categories</button>
-      </header>
-
-      {/* One always-mounted field: only this compact group sticks while
-          heading and results share ordinary document flow. */}
+      {/* Context and search share one sticky boundary. The input remains
+          mounted in the same place through every navigation/search state. */}
       <div class="inv-searchbar">
+        <div class="inv-context">
+          {(searching || open !== null) && <button key="back" class="inv-context-back" type="button"
+            aria-label={backLabel} title={backLabel} onClick={goBack}><span aria-hidden="true">‹</span></button>}
+          <h1 key="title" class="inv-context-title" ref={contextHeading} tabIndex={-1} title={contextTitle}>{contextTitle}</h1>
+          <div key="actions" class="inv-context-actions">
+            <button class="btn" type="button" aria-label="Manage locations and categories"
+              onClick={() => setOrganizing(true)}>Manage</button>
+            <SaveFileButton />
+          </div>
+        </div>
         <div class="inv-search-field">
           <input
             ref={searchInput}
@@ -276,6 +279,10 @@ export function InventoryView() {
           </button>
         )}
       </div>
+
+      {openLive !== null && <p class="inv-location-count muted">
+        {openLive.counted.length} of {openLive.counted.length + openLive.uncounted.length} counted
+      </p>}
 
       {organizing && <OrganizationManager
         initialLocation={searching ? undefined : open?.location}

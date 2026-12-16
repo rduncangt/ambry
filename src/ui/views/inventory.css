@@ -1,26 +1,50 @@
-/* Inventory-only heading and search layout. The heading scrolls away;
-   search and its results remain together in ordinary document flow. */
-.inv-head {
-  margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0;
-  padding: var(--s3) var(--s4) var(--s2);
-}
-.inv-head .view-title { margin-bottom: 0; }
-.inv-head .back-btn { display: block; margin: calc(-1 * var(--s2)) 0; }
-
-/* Only the compact controls stick, below the safe area and above result
-   rows. The app frame owns horizontal safe-area and bottom tab clearance. */
+/* One sticky context/search group. Results remain in document flow; the
+   app frame owns safe areas and bottom tab clearance. */
 .inv-searchbar {
   position: sticky;
   top: env(safe-area-inset-top);
   z-index: 25;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
-  margin: 0 calc(-1 * var(--s4));
+  margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) 0;
   padding: var(--s2) var(--s4);
   display: flex;
   flex-direction: column;
   gap: var(--s1);
 }
+.inv-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.inv-context-title {
+  flex: 1 1 5rem;
+  min-width: min(5rem, 100%);
+  font-size: 1.125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.inv-context-back {
+  flex: 0 0 var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.inv-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s1);
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.inv-context-actions .btn { min-width: var(--tap); padding-inline: var(--s2); }
+.inv-location-count { font-size: 14px; margin-top: var(--s2); }
 .inv-search-empty { padding-top: var(--s2); }
 .inv-search-field {
   position: relative;
@@ -237,7 +261,6 @@
   font-size: 15px;
 }
 
-.inv-organize { margin-top: var(--s1); width: 100%; min-height: 44px; }
 .organize-form { display: flex; flex-direction: column; gap: var(--s3); }
 .organize-field { display: flex; flex-direction: column; gap: var(--s1); }
 .organize-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
