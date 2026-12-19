@@ -59,10 +59,28 @@ Use the cart-minus button to return an item to **To buy** without changing stock
 
 *Putting something in the cart is separate from updating pantry quantities.*
 
+## Plan an occasion
+
+In **Shopping → Lists → New list**, name the occasion, choose pantry names and
+units with checkboxes, or add one-off items. Review each **Buy** amount; it starts
+at one and is independent of what you have.
+
+**This occasion only** leaves household stock unchanged. **Household pantry**
+adds linked purchases to stock at checkout; one-offs stay on the list without
+creating pantry items. Turn on **List options → Show with household shopping**
+to shop together without changing where purchases go. Separate purpose groups
+keep their own carts.
+
+Stage purchases, then **Check out**. A named list checks out only its own cart;
+the household view includes only lists you chose to show there. Bought rows
+cannot be bought twice. Finished lists stay under **Completed**; use **Duplicate
+list** to review a fresh copy, or **Reopen list** for remaining unbought items.
+
 ## Keep an inventory file
 
 Use **Save** in **Pantry** or **Shopping**, or open **Settings → Inventory file**.
-The suggested `ambry-inventory.json` includes pantry, shopping list and history.
+The suggested `ambry-inventory.json` includes pantry, shopping, occasion lists
+and history.
 
 Where supported, **Choose file and save…** remembers a default on this device.
 **Save** updates it, with permission prompts when needed. **Settings** shows
@@ -80,7 +98,8 @@ Saving it in a cloud folder does not turn on automatic pantry sync.
 
 To recover, choose **Restore backup** on the starting screen, or
 **Settings → Restore from a file…** in an existing pantry. Review the preview before
-confirming. Restore replaces the current pantry; it does not merge two pantries.
+confirming. Restore replaces the current pantry and all occasion lists; it does
+not merge two files.
 
 ![Inventory file controls in Settings, including saving an updated copy and restoring from a file.](docs/images/inventory-file.png)
 

@@ -18,6 +18,8 @@ export interface AmbryDoc {
   events: HistoryEvent[];
   /** Ad-hoc shopping lines (PLAN.md §1.6). */
   extras: ShoppingExtra[];
+  /** Independent purchase purposes; never borrowed household stock. */
+  occasions: OccasionList[];
   settings: Settings;
 }
 
@@ -114,6 +116,44 @@ export interface ShoppingExtra {
   deleted_at: string | null;
 }
 
+export type OccasionDestination = "occasion" | "pantry";
+
+export interface OccasionPurchase {
+  at: string;
+  /** Actual destination, including list-only extras on a household list. */
+  destination: OccasionDestination;
+  pantry_item_id: string | null;
+}
+
+export interface OccasionRow {
+  id: string;
+  /** Snapshots keep the purchase intelligible after a pantry edit/delete. */
+  name: string;
+  unit: string;
+  package_size: Item["package_size"];
+  amount: number;
+  /** A null link is an explicit extra, never an inferred name match. */
+  pantry_item_id: string | null;
+  carted_at: string | null;
+  purchase: OccasionPurchase | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface OccasionList {
+  id: string;
+  name: string;
+  /** Applies to pending rows only; bought rows retain their receipt. */
+  destination: OccasionDestination;
+  show_with_household: boolean;
+  rows: OccasionRow[];
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  deleted_at: string | null;
+}
+
 export interface Settings {
   /** Event retention window. */
   retention_days: number;
@@ -141,10 +181,11 @@ export interface ExportEnvelope {
   schema_version: number;
   exported_at: string;
   device_label: string;
-  counts: { items: number; events: number; extras: number };
+  counts: { items: number; events: number; extras: number; occasions: number; occasion_rows: number };
   items: Item[];
   events: HistoryEvent[];
   extras: ShoppingExtra[];
+  occasions: OccasionList[];
   settings: Settings;
 }
 
@@ -152,7 +193,7 @@ export interface ExportEnvelope {
 // Constants (code, not settings — PLAN.md §5)
 // ---------------------------------------------------------------------------
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Ladder write values: tapping a rung recounts to this value. */
 export const LADDER_WRITE = { full: 1, half: 0.5, low: 0.2, out: 0 } as const;

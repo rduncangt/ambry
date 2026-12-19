@@ -7,7 +7,7 @@ import { sortEventsNewestFirst } from "../domain/history";
 import { historyFor } from "../domain/merge";
 import { isCartExtra, isCartItem } from "../domain/shopping";
 import { organizationValues } from "../domain/vocabulary";
-import type { AmbryDoc, Item, ShoppingExtra, HistoryEvent, Settings } from "../types";
+import type { AmbryDoc, Item, ShoppingExtra, HistoryEvent, Settings, OccasionList } from "../types";
 import { COMMON_UNITS, EXPORT_NAG_DAYS, EXPORT_NAG_WRITES } from "../types";
 
 const DAY_MS = 86_400_000;
@@ -51,6 +51,11 @@ export function alpha(a: string, b: string): number {
 /** Live (non-deleted) items. */
 export function liveItems(doc: AmbryDoc): Item[] {
   return doc.items.filter((i) => i.deleted_at === null);
+}
+
+/** Inclusion is explicit and independent from the purchase destination. */
+export function includedOccasions(doc: AmbryDoc): OccasionList[] {
+  return doc.occasions.filter((list) => list.deleted_at === null && list.completed_at === null && list.show_with_household);
 }
 
 export interface ShoppingList {

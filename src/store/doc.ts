@@ -23,6 +23,7 @@ export function emptyDoc(deviceLabel = "phone"): AmbryDoc {
     items: [],
     events: [],
     extras: [],
+    occasions: [],
     settings: {
       retention_days: DEFAULT_RETENTION_DAYS,
       last_export_at: null,

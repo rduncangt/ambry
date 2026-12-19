@@ -3,14 +3,35 @@
  *  The saved cart survives navigation, app restarts and overnight trips. */
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { fmtAge, fmtAgeShort, fmtLevel, fmtQty, isUncounted, parseDec } from "../../domain/format";
-import { groupByCategory, shoppingList } from "../../store/selectors";
+import { groupByCategory, includedOccasions, shoppingList } from "../../store/selectors";
 import { now, type Item, type ShoppingExtra } from "../../types";
 import { CartMinusIcon, CartPlusIcon, InlineQtyInput, qtyLines, Stepper, TrashIcon } from "../components";
 import { useDoc, useNav, useStore, useToast } from "../hooks";
 import "./shopping.css";
 import { SaveFileButton } from "../SaveFileButton";
+import { OccasionListView, OccasionListsSheet, OccasionPurposeGroup } from "./OccasionLists";
+import { pendingOccasionRows } from "../../domain/occasions";
 
 export function ShoppingView() {
+  const [current, setCurrent] = useState<string | null>(null);
+  const [listsOpen, setListsOpen] = useState(false);
+  const listsButton = useRef<HTMLButtonElement>(null);
+  const openList = (id: string) => { setListsOpen(false); setCurrent(id); };
+  return <>
+    {current === null ? <HouseholdShoppingView listsButton={listsButton} onLists={() => setListsOpen(true)} onOpenList={openList} />
+      : <OccasionListView key={current} id={current} onOpen={openList} onBack={() => {
+        setCurrent(null);
+        requestAnimationFrame(() => { window.scrollTo(0, 0); listsButton.current?.focus({ preventScroll: true }); });
+      }} />}
+    {listsOpen && <OccasionListsSheet onClose={() => setListsOpen(false)} onOpen={openList} />}
+  </>;
+}
+
+function HouseholdShoppingView(props: {
+  listsButton: { current: HTMLButtonElement | null };
+  onLists: () => void;
+  onOpenList: (id: string) => void;
+}) {
   const root = useRef<HTMLElement>(null);
   const header = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -29,23 +50,33 @@ export function ShoppingView() {
   const nav = useNav();
   const [error, setError] = useState<string | null>(null);
   const [prompts, setPrompts] = useState<ShoppingExtra[]>([]);
+  const [editingAmounts, setEditingAmounts] = useState(new Set<string>());
+  const onEditingAmount = (id: string, open: boolean) => setEditingAmounts((old) => {
+    if (old.has(id) === open) return old;
+    const next = new Set(old); if (open) next.add(id); else next.delete(id); return next;
+  });
   const nowIso = now();
   const list = shoppingList(doc);
-  const cartCount = list.inCart.length + list.cartExtras.length;
+  const included = includedOccasions(doc);
+  const cartCount = list.inCart.length + list.cartExtras.length + included.reduce((count, occasion) => count + pendingOccasionRows(occasion).filter((row) => row.carted_at !== null).length, 0);
 
   const checkout = (): void => {
-    const result = store.checkout();
+    if (editingAmounts.size > 0) return;
+    const result = included.length === 0 ? store.checkout() : store.checkout({ household: true, occasionIds: included.map((occasion) => occasion.id) });
     if (!result.ok) { setError(result.error); return; }
     setError(null);
-    const count = result.itemCount + result.extras.length;
+    const count = result.itemCount + result.extras.length + (result.occasionCount ?? 0);
     if (count === 0) return;
     setPrompts((old) => [...old, ...result.extras]);
-    toast(`Checked out ${count} ${count === 1 ? "item" : "items"}${result.itemCount > 0 ? " — pantry updated" : ""}`);
+    toast(`Checked out ${count} ${count === 1 ? "item" : "items"}${(result.pantryCount ?? result.itemCount) > 0 ? " — pantry updated" : ""}`);
   };
 
   return (
     <section class="view" ref={root}>
-      <header class="sticky-head" ref={header}><div class="file-heading"><h1 class="view-title">Shopping</h1><SaveFileButton /></div></header>
+      <header class="sticky-head" ref={header}><div class="file-heading shop-heading"><h1 class="view-title">Shopping</h1>
+        <div class="shop-heading-actions"><button class="btn" type="button" aria-label="Occasion lists" ref={props.listsButton} onClick={props.onLists}>Lists</button><SaveFileButton /></div>
+      </div></header>
+      {included.length > 0 && <h2 class="occasion-purpose-title">Household</h2>}
       {list.toBuy.length === 0 ? (
         <p class="shop-empty">
           {cartCount > 0 ? "No pantry items left to pick up — review your cart below." :
@@ -67,13 +98,18 @@ export function ShoppingView() {
 
       <ExtrasSection extras={list.extras} />
 
+      {included.map((occasion) => <OccasionPurposeGroup key={occasion.id} list={occasion} mode="to-buy" onOpen={props.onOpenList} onEditingAmount={onEditingAmount} />)}
+
       {cartCount > 0 && (
         <div class="shop-section">
           <h2 class="shop-section-title">In the cart</h2>
-          <p class="shop-section-sub">Review, then check out to update your pantry.</p>
+          <p class="shop-section-sub">{included.length === 0 ? "Review, then check out to update your pantry." : "Review each purpose and destination, then check out the groups shown here."}</p>
+          {included.length > 0 && list.inCart.length + list.cartExtras.length > 0 && <h3 class="occasion-purpose-title">Household</h3>}
           {list.inCart.map((item) => <InCartRow key={item.id} item={item} />)}
           {list.cartExtras.map((extra) => <ExtraCartRow key={extra.id} extra={extra} />)}
-          <button class="btn btn-primary shop-finish" type="button" onClick={checkout}>
+          {included.map((occasion) => <OccasionPurposeGroup key={occasion.id} list={occasion} mode="cart" onOpen={props.onOpenList} onEditingAmount={onEditingAmount} />)}
+          {editingAmounts.size > 0 && <p class="muted">Save or cancel the amount edit before checkout.</p>}
+          <button class="btn btn-primary shop-finish" type="button" disabled={editingAmounts.size > 0} onClick={checkout}>
             Check out ({cartCount})
           </button>
         </div>

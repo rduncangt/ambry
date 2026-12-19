@@ -1,0 +1,43 @@
+/* Occasion controls use existing surfaces/type and keep ordinary Shopping intact. */
+.shop-heading { flex-wrap: wrap; }
+.shop-heading .view-title { flex: 1 1 6rem; }
+.shop-heading-actions { display: flex; gap: var(--s2); flex: none; flex-wrap: wrap; align-items: center; }
+.occasion-form { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.occasion-form .shop-section-title { margin: var(--s2) 0 0; }
+.occasion-field { display: flex; flex-direction: column; gap: var(--s2); font-size: 14px; font-weight: 600; min-width: 0; }
+.occasion-field .field-input { width: 100%; min-width: 0; font-weight: 400; }
+.occasion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.occasion-actions .btn { min-height: 44px; }
+.occasion-list-row { display: flex; flex-direction: column; gap: var(--s1); width: 100%; min-height: 64px; text-align: left; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); }
+.occasion-list-row .row-title, .occasion-bought .row-title { white-space: normal; overflow-wrap: anywhere; }
+.occasion-details { margin-top: var(--s4); min-width: 0; }
+.occasion-details summary { min-height: 44px; padding-block: var(--s3); font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.occasion-details > .occasion-list-row { margin-top: var(--s2); }
+.occasion-heading .view-title { overflow-wrap: anywhere; }
+.occasion-destination { margin-top: var(--s3); overflow-wrap: anywhere; }
+.occasion-edit { margin-top: var(--s3); }
+.occasion-finished { margin-top: var(--s3); }
+.occasion-purpose-heading { margin-bottom: var(--s2); }
+.occasion-purpose-heading .row-sub { overflow-wrap: anywhere; }
+.occasion-purpose-open { background: none; border: 0; text-align: left; color: var(--accent); font-weight: 700; padding: var(--s2) 0; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.occasion-purpose-title { font-size: 18px; margin-top: var(--s4); overflow-wrap: anywhere; }
+.occasion-review-row { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius); }
+.occasion-buy-field { display: flex; align-items: center; gap: var(--s3); font-size: 14px; font-weight: 600; }
+.occasion-buy-field .field-input { min-width: 0; width: 8rem; max-width: 100%; }
+.occasion-choice { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s2) 0; cursor: pointer; }
+.occasion-choice > input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
+.occasion-choice > span { min-width: 0; overflow-wrap: anywhere; }
+.occasion-choice .row-title { white-space: normal; overflow-wrap: anywhere; }
+.occasion-choice .row-sub { display: block; }
+.occasion-chooser { display: flex; flex-direction: column; gap: var(--s3); }
+.occasion-chooser-controls { position: sticky; top: calc(-1 * var(--s4)); z-index: 2; background: var(--card); padding-block: var(--s2); display: flex; flex-direction: column; gap: var(--s2); }
+.occasion-location { font-size: 16px; margin-block: var(--s3) var(--s1); overflow-wrap: anywhere; }
+.occasion-amount-form { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.occasion-amount-form .field-input { width: 100%; min-width: 0; }
+.occasion-bought { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.occasion-link-warning { padding: var(--s2); background: var(--accent-soft); border-radius: var(--radius); }
+.occasion-link-warning .btn { margin-top: var(--s2); }
+.occasion-extra-choice { border-top: 1px solid var(--line); padding-top: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
+@media (max-width: 360px) {
+  .occasion-amount-form .occasion-actions .btn { flex: 1 1 100%; }
+}

@@ -15,7 +15,7 @@ import { now } from "../types";
  */
 import { useMemo, useState } from "preact/hooks";
 import { parseImport, restampDoc } from "../domain/exportImport";
-import type { AmbryDoc } from "../types";
+import type { AmbryDoc, ExportEnvelope } from "../types";
 import { useStore } from "./hooks";
 import { pickFile, readText } from "./share";
 import { UpdateControls } from "./UpdateControls";
@@ -25,7 +25,7 @@ import seedData from "../../seed/starter-pantry.json";
 interface RestorePreview {
   doc: AmbryDoc;
   exportedAt: string | null;
-  counts: { items: number; events: number; extras: number };
+  counts: ExportEnvelope["counts"];
 }
 
 export function BootScreen(props: { status: "empty" | "corrupt"; onDone: () => void }) {
@@ -164,7 +164,8 @@ export function BootScreen(props: { status: "empty" | "corrupt"; onDone: () => v
           <p class="boot-msg">
             {exportedAtText !== null ? `Backup from ${exportedAtText}: ` : "Backup: "}
             {preview.counts.items} items, {preview.counts.events} history events,{" "}
-            {preview.counts.extras} shopping extras.
+            {preview.counts.extras} shopping extras, {preview.counts.occasions} occasion lists
+            {" "}({preview.counts.occasion_rows} list items).
           </p>
           <div class="boot-actions">
             <button class="btn btn-primary btn-big" type="button" onClick={restore}>
