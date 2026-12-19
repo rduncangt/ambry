@@ -96,6 +96,7 @@ export function occasionCommands(context: {
           throw new Error("Use Review pantry link to change this item's pantry link or unit.");
         }
         const next = { ...row, name: occasionName(value.name), unit: occasionName(value.unit, "unit"), amount: occasionAmount(value.amount) };
+        if (row.pantry_item_id === null && next.unit !== row.unit) next.package_size = null;
         if (next.name !== row.name || next.unit !== row.unit || next.amount !== row.amount) next.updated_at = at;
         return next;
       });
@@ -145,6 +146,7 @@ export function occasionCommands(context: {
       if (unit !== row.unit && row.pantry_item_id !== null) throw new Error("Review pantry link before changing this unit.");
       const amount = fields.amount === undefined ? row.amount : occasionAmount(fields.amount);
       if (name === row.name && unit === row.unit && amount === row.amount) return;
+      if (unit !== row.unit) row.package_size = null;
       row.name = name;
       row.unit = unit;
       row.amount = amount;

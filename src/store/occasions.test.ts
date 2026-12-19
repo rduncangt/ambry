@@ -96,6 +96,34 @@ describe("occasion intentions and lifecycle", () => {
     expect(() => store.saveOccasion(purpose.id, { ...input, rows: [{ ...input.rows[0]!, pantry_item_id: item.id }] })).toThrow(/list changed/);
   });
 
+  it.each(["row", "list"])("a detached extra's %s edit clears package context only when its unit changes", (method) => {
+    const { store, item, list } = setup();
+    const purpose = list({ destination: "pantry" });
+    const id = purpose.rows[0]!.id;
+    store.reviewOccasionLink(purpose.id, id, null, 1);
+    const edit = (unit: string, amount: number) => {
+      if (method === "row") store.editOccasionRow(purpose.id, id, { unit, amount, name: "Party rice" });
+      else {
+        const row = purpose.rows.find((value) => value.id === id)!;
+        store.saveOccasion(purpose.id, { name: purpose.name, destination: purpose.destination, show_with_household: false,
+          rows: [{ ...row, unit, amount, name: "Party rice" }] });
+      }
+    };
+    edit("bag", 2);
+    expect(purpose.rows.find((row) => row.id === id)!.package_size).toEqual({ amount: 500, unit: "g" });
+    const before = JSON.stringify(store.getDoc());
+    expect(() => edit("g", 0)).toThrow();
+    expect(JSON.stringify(store.getDoc())).toBe(before);
+    edit("g", 500);
+    expect(purpose.rows.find((row) => row.id === id)).toMatchObject({ unit: "g", amount: 500, package_size: null });
+    expect(item.quantity).toBe(4);
+    store.stageOccasionRow(purpose.id, id); store.checkout({ household: false, occasionIds: [purpose.id] });
+    store.reopenOccasion(purpose.id);
+    const bought = JSON.stringify(store.getDoc());
+    expect(() => edit("bag", 2)).toThrow();
+    expect(JSON.stringify(store.getDoc())).toBe(bought);
+  });
+
   it("blocks destination changes while staged; finish/reopen never buys and leaves inclusion off", () => {
     const { store, list } = setup();
     const occasion = list({ show_with_household: true });
