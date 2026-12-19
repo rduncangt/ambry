@@ -67,8 +67,9 @@ at one and is independent of what you have.
 
 **This occasion only** leaves household stock unchanged. **Household pantry**
 adds linked purchases to stock at checkout; one-offs stay on the list without
-creating pantry items. **Show with household shopping** is optional and never
-changes where purchases go. Separate purpose groups keep their own carts.
+creating pantry items. Turn on **List options → Show with household shopping**
+to shop together without changing where purchases go. Separate purpose groups
+keep their own carts.
 
 Stage purchases, then **Check out**. A named list checks out only its own cart;
 the household view includes only lists you chose to show there. Bought rows
