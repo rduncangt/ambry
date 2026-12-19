@@ -20,10 +20,13 @@ export function buildExport(doc: AmbryDoc, nowIso: string, deviceLabel?: string)
       items: doc.items.length,
       events: doc.events.length,
       extras: doc.extras.length,
+      occasions: doc.occasions.length,
+      occasion_rows: doc.occasions.reduce((count, list) => count + list.rows.length, 0),
     },
     items: doc.items,
     events: doc.events,
     extras: doc.extras,
+    occasions: doc.occasions,
     settings: doc.settings,
   };
 }
@@ -43,7 +46,7 @@ export function exportFilename(d: Date, kind: ExportKind = "inventory"): string 
 }
 
 export type ParseImportResult =
-  | { ok: true; doc: AmbryDoc; envelope: { exported_at: string | null; device_label: string | null; counts: { items: number; events: number; extras: number } } }
+  | { ok: true; doc: AmbryDoc; envelope: { exported_at: string | null; device_label: string | null; counts: ExportEnvelope["counts"] } }
   | { ok: false; error: "invalid" | "newer_schema"; detail: string };
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -108,6 +111,8 @@ export function parseImport(text: string): ParseImportResult {
         items: doc.items.length,
         events: doc.events.length,
         extras: doc.extras.length,
+        occasions: doc.occasions.length,
+        occasion_rows: doc.occasions.reduce((count, list) => count + list.rows.length, 0),
       },
     },
   };
@@ -133,6 +138,12 @@ function latestEdit(doc: AmbryDoc): string | null {
   }
   for (const ex of doc.extras) {
     if (max === null || ex.updated_at > max) max = ex.updated_at;
+  }
+  for (const list of doc.occasions) {
+    if (max === null || list.updated_at > max) max = list.updated_at;
+    for (const row of list.rows) {
+      if (max === null || row.updated_at > max) max = row.updated_at;
+    }
   }
   if (max === null) {
     for (const ev of doc.events) {

@@ -10,7 +10,7 @@ import { checkStaleness, INVENTORY_FILENAME, parseImport, type ExportKind, type 
 import { fmtAge } from "../../domain/format";
 import { SNAPSHOT_PREFIX } from "../../store/adapter";
 import { inventoryCopyState, liveItems } from "../../store/selectors";
-import { now, type AmbryDoc } from "../../types";
+import { now, type AmbryDoc, type ExportEnvelope } from "../../types";
 import { APP_VERSION } from "../../version";
 import { useDoc, useNav, useStore, useToast } from "../hooks";
 import { doExportWithToast, exportMessage, pickFile, readText, saveSnapshotFile, snapshotSaveMessage, supportsSaveFilePicker, useFileSaveState, type ExportResult } from "../share";
@@ -47,7 +47,7 @@ interface PendingImport {
   title: string;
   doc: AmbryDoc;
   deviceLabel: string | null;
-  counts: { items: number; events: number; extras: number };
+  counts: ExportEnvelope["counts"];
   staleness: StalenessCheck;
 }
 
@@ -99,6 +99,7 @@ function ImportPreview(props: {
   const [confirmText, setConfirmText] = useState("");
   const pending = props.pending;
   const nowIso = now();
+  const staleness = checkStaleness(doc, pending.doc);
 
   const staleOverrideOk = confirmText.trim().toUpperCase() === STALE_CONFIRM_WORD;
 
@@ -108,7 +109,7 @@ function ImportPreview(props: {
   function doReplace(): void {
     // Belt and braces: the button is disabled too, but a stale import must
     // never slip through without the typed override.
-    if (pending.staleness.incomingIsOlder && !staleOverrideOk) return;
+    if (staleness.incomingIsOlder && !staleOverrideOk) return;
     const outcome = store.importReplace(pending.doc);
     if (!outcome.ok) {
       props.onError(
@@ -131,22 +132,23 @@ function ImportPreview(props: {
         )}
         <div class="row-sub">
           {pending.counts.items} items · {pending.counts.events} events ·{" "}
-          {pending.counts.extras} extras
+          {pending.counts.extras} extras · {pending.counts.occasions} occasion lists
+          {" "}({pending.counts.occasion_rows} list items)
         </div>
       </div>
       <div>
-        <div class="row-title">Replaces current data</div>
+        <div class="row-title">Replaces current pantry and occasion lists</div>
         <div class="row-sub">
           {doc.items.length} items · {doc.events.length} events · {doc.extras.length} extras
-          — last edited {fmtAge(pending.staleness.localLatest, nowIso)}
+          {" "}· {doc.occasions.length} occasion lists — last edited {fmtAge(staleness.localLatest, nowIso)}
         </div>
       </div>
-      {pending.staleness.incomingIsOlder && (
+      {staleness.incomingIsOlder && (
         <div class="settings-import-stale" role="alert">
           <strong>This data is OLDER than the data on this phone.</strong>
           <span>
-            Newest edit in it: {localeOrNone(pending.staleness.incomingLatest)}. On this
-            phone: {localeOrNone(pending.staleness.localLatest)}. Importing it throws away
+            Newest edit in it: {localeOrNone(staleness.incomingLatest)}. On this
+            phone: {localeOrNone(staleness.localLatest)}. Importing it throws away
             everything entered since. Type {STALE_CONFIRM_WORD} to allow it.
           </span>
           <input
@@ -164,9 +166,9 @@ function ImportPreview(props: {
         A snapshot of the current data is kept on this device before anything is replaced.
       </p>
       <button
-        class={`btn btn-big ${pending.staleness.incomingIsOlder ? "btn-danger" : "btn-primary"}`}
+        class={`btn btn-big ${staleness.incomingIsOlder ? "btn-danger" : "btn-primary"}`}
         type="button"
-        disabled={pending.staleness.incomingIsOlder && !staleOverrideOk}
+        disabled={staleness.incomingIsOlder && !staleOverrideOk}
         onClick={doReplace}
       >
         Replace current data

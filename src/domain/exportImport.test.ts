@@ -67,6 +67,7 @@ function makeDoc(over: Partial<AmbryDoc> = {}): AmbryDoc {
     items: [],
     events: [],
     extras: [],
+    occasions: [],
     settings: {
       retention_days: 365,
       last_export_at: null,
@@ -79,8 +80,11 @@ function makeDoc(over: Partial<AmbryDoc> = {}): AmbryDoc {
   };
 }
 
+const originalMigrations = { ...MIGRATIONS };
+
 afterEach(() => {
   for (const k of Object.keys(MIGRATIONS)) delete MIGRATIONS[Number(k)];
+  Object.assign(MIGRATIONS, originalMigrations);
 });
 
 // ---------------------------------------------------------------------------
@@ -113,7 +117,7 @@ describe("buildExport", () => {
       extras: [makeExtra()],
     });
     const env = buildExport(doc, "2026-08-27T19:30:00.000Z");
-    expect(env.counts).toEqual({ items: 2, events: 3, extras: 1 });
+    expect(env.counts).toEqual({ items: 2, events: 3, extras: 1, occasions: 0, occasion_rows: 0 });
   });
 
   it("an explicit deviceLabel overrides the stored one", () => {
@@ -184,7 +188,7 @@ describe("parseImport", () => {
     // A bare doc has no envelope metadata.
     expect(r.envelope.exported_at).toBeNull();
     expect(r.envelope.device_label).toBeNull();
-    expect(r.envelope.counts).toEqual({ items: 1, events: 0, extras: 0 });
+    expect(r.envelope.counts).toEqual({ items: 1, events: 0, extras: 0, occasions: 0, occasion_rows: 0 });
   });
 
   it("accepts a full envelope and round-trips the doc exactly", () => {
@@ -203,7 +207,7 @@ describe("parseImport", () => {
     expect(r.doc.settings).toEqual(doc.settings);
     expect(r.envelope.exported_at).toBe("2026-08-27T19:30:00.000Z");
     expect(r.envelope.device_label).toBe("kc-iphone");
-    expect(r.envelope.counts).toEqual({ items: 2, events: 1, extras: 1 });
+    expect(r.envelope.counts).toEqual({ items: 2, events: 1, extras: 1, occasions: 0, occasion_rows: 0 });
   });
 
   it("does not leak envelope metadata into the imported doc", () => {
@@ -224,7 +228,7 @@ describe("parseImport", () => {
     const r = parseImport(JSON.stringify(tampered));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.envelope.counts).toEqual({ items: 1, events: 0, extras: 0 });
+    expect(r.envelope.counts).toEqual({ items: 1, events: 0, extras: 0, occasions: 0, occasion_rows: 0 });
   });
 
   it("refuses a newer-schema file with a distinct error, not a parse error", () => {

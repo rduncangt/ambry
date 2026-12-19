@@ -37,8 +37,11 @@ function makeDoc(over: Partial<AmbryDoc> = {}): AmbryDoc {
   return { ...emptyDoc("test-device"), ...over };
 }
 
+const originalMigrations = { ...MIGRATIONS };
+
 afterEach(() => {
   for (const k of Object.keys(MIGRATIONS)) delete MIGRATIONS[Number(k)];
+  Object.assign(MIGRATIONS, originalMigrations);
 });
 
 describe("emptyDoc", () => {
@@ -137,7 +140,7 @@ describe("loadDoc — older schema", () => {
 
   it("a failed migration falls through to the corrupt path, bytes preserved", () => {
     // No MIGRATIONS entry registered: version-0 docs have no path today.
-    const raw = JSON.stringify({ ...makeDoc(), schema_version: SCHEMA_VERSION - 1 });
+    const raw = JSON.stringify({ ...makeDoc(), schema_version: 0 });
     const adapter = memoryAdapter({ [DOC_KEY]: raw });
     const r = loadDoc(adapter);
     expect(r.status).toBe("corrupt");

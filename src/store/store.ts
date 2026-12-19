@@ -38,8 +38,10 @@ import { buildExport as buildEnvelope } from "../domain/exportImport";
 import { planPackageResize, planUnitChange, type UnitChangePlan } from "../domain/units";
 import { resolveVocabValue, valuesInUse } from "./selectors";
 import { planOrganization, planOrganizationUndo, type OrganizationChange, type OrganizationFields } from "../domain/organize";
-import { planCheckout, validShoppingAmount } from "../domain/shopping";
+import { planScopedCheckout, validShoppingAmount, type CheckoutScope } from "../domain/shopping";
 import { locationSuggestions, planVocabularyRename, type OrganizationField } from "../domain/vocabulary";
+import { completeOccasionIfBought } from "../domain/occasions";
+import { occasionCommands, type OccasionCommands, type OccasionRemoval } from "./occasions";
 
 export const COALESCE_MS = 2000;
 export const SAVE_DEBOUNCE_MS = 100;
@@ -80,7 +82,7 @@ export interface ImportOutcome {
 }
 
 export type CheckoutOutcome =
-  | { ok: true; itemCount: number; extras: ShoppingExtra[] }
+  | { ok: true; itemCount: number; extras: ShoppingExtra[]; occasionCount?: number; pantryCount?: number }
   | { ok: false; error: string };
 
 /** Session-local undo receipt; never stored as pantry data or history. */
@@ -90,7 +92,7 @@ export interface ExtraRemoval {
   cartedAt?: string;
 }
 
-export interface Store {
+export interface Store extends OccasionCommands {
   // -- reading ------------------------------------------------------------
   getDoc(): AmbryDoc;
   subscribe(listener: () => void): () => void;
@@ -294,7 +296,7 @@ export interface Store {
   /** Book the whole staged cart in ONE synchronous save. Only a successful
    *  save updates the running pantry; failures retain the cart for retry.
    *  Unstaged shopping needs and their plans stay on the list. */
-  checkout(): CheckoutOutcome;
+  checkout(scope?: CheckoutScope): CheckoutOutcome;
 }
 
 /**
@@ -316,6 +318,7 @@ export function createStore(
   let recordedRevision = -1;
   const exports = new WeakMap<ExportEnvelope, { generation: number; revision: number }>();
   const extraRemovals = new Map<string, ExtraRemoval>();
+  const occasionRemovals = new Map<string, OccasionRemoval>();
   const status: BootStatus = loaded.status;
 
   const listeners = new Set<() => void>();
@@ -540,6 +543,7 @@ export function createStore(
   }
 
   return {
+    ...occasionCommands({ doc: () => doc, now: nowFn, uuid: uuidFn, commit: committed, removals: occasionRemovals }),
     // -- reading ------------------------------------------------------------
     getDoc: () => doc,
 
@@ -1099,6 +1103,7 @@ export function createStore(
       editRevision = 0;
       recordedRevision = -1;
       extraRemovals.clear();
+      occasionRemovals.clear();
       // Reset save tracking: storage now holds exactly this doc, so nothing
       // is dirty, a pending debounce would only re-save it, and any earlier
       // quota failure was just superseded by a successful write.
@@ -1161,14 +1166,14 @@ export function createStore(
       committed();
     },
 
-    checkout() {
-      let plan: ReturnType<typeof planCheckout>;
+    checkout(scope = { household: true, occasionIds: [] }) {
+      let plan: ReturnType<typeof planScopedCheckout>;
       try {
-        plan = planCheckout(doc);
+        plan = planScopedCheckout(doc, scope);
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : "Check the cart amounts." };
       }
-      if (plan.purchases.length === 0 && plan.extras.length === 0) {
+      if (plan.purchases.length === 0 && plan.extras.length === 0 && plan.occasionRows.length === 0) {
         return { ok: true, itemCount: 0, extras: [] };
       }
       if (!storageStillOurs()) {
@@ -1182,9 +1187,24 @@ export function createStore(
       const byId = new Map(next.items.map((item) => [item.id, item]));
       for (const purchase of plan.purchases) {
         const item = byId.get(purchase.itemId)!;
-        writeQuantity(next, item, purchase.quantity, "purchase", { at });
-        delete item.shopping_amount;
-        delete item.carted_at;
+        const restoreFlags = purchase.household ? undefined : {
+          flagged: item.flagged, flag_source: item.flag_source, flagged_at: item.flagged_at,
+        };
+        const note = purchase.purposes.length === 0 ? undefined : `For ${purchase.purposes.join("; ")}${purchase.household ? " (with household shopping)" : ""}`;
+        writeQuantity(next, item, purchase.quantity, "purchase", { at, restoreFlags, note });
+        if (purchase.household) {
+          delete item.shopping_amount;
+          delete item.carted_at;
+        }
+      }
+      for (const selected of plan.occasionRows) {
+        const list = next.occasions.find((candidate) => candidate.id === selected.listId)!;
+        const row = list.rows.find((candidate) => candidate.id === selected.rowId)!;
+        row.purchase = { at, destination: selected.pantryItemId === null ? "occasion" : "pantry", pantry_item_id: selected.pantryItemId };
+        row.carted_at = null;
+        row.updated_at = at;
+        list.updated_at = at;
+        completeOccasionIfBought(list, at);
       }
       const extraIds = new Set(plan.extras.map((extra) => extra.id));
       for (const extra of next.extras) {
@@ -1193,7 +1213,7 @@ export function createStore(
         extra.updated_at = at;
         delete extra.carted_at;
       }
-      next.settings.last_trip_ended_at = at;
+      if (plan.householdCount > 0 || plan.extras.length > 0) next.settings.last_trip_ended_at = at;
       next.settings.writes_since_export += 1;
       try {
         const raw = JSON.stringify(next);
@@ -1206,13 +1226,18 @@ export function createStore(
       }
       doc = next;
       editRevision += 1;
-      extraRemovals.clear(); // a finished trip retires all prior Undo receipts
+      if (plan.householdCount > 0 || plan.extras.length > 0) extraRemovals.clear();
+      const completedSources = new Set(plan.occasionRows.map((row) => row.listId));
+      for (const [key, receipt] of occasionRemovals) if (completedSources.has(receipt.listId)) occasionRemovals.delete(key);
       if (saveTimer !== null) clearTimeout(saveTimer);
       saveTimer = null;
       dirty = false;
       saveFailed = false;
       notify();
-      return { ok: true, itemCount: plan.purchases.length, extras: plan.extras };
+      return {
+        ok: true, itemCount: plan.householdCount, extras: plan.extras,
+        ...(plan.occasionRows.length > 0 ? { occasionCount: plan.occasionRows.length, pantryCount: plan.purchases.length } : {}),
+      };
     },
   };
 }

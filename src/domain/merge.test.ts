@@ -50,6 +50,7 @@ function makeDoc(items: Item[], events: HistoryEvent[]): AmbryDoc {
     items,
     events,
     extras: [],
+    occasions: [],
     settings: {
       retention_days: 365,
       last_export_at: null,

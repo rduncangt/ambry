@@ -9,6 +9,7 @@ function validRaw(over: Record<string, unknown> = {}): Record<string, unknown> {
     items: [],
     events: [],
     extras: [],
+    occasions: [],
     settings: {
       retention_days: 365,
       last_export_at: null,
@@ -21,10 +22,13 @@ function validRaw(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 
+const originalMigrations = { ...MIGRATIONS };
+
 afterEach(() => {
   // Tests that exercise the pipeline register temporary rungs; the real
-  // table is empty at v1 and must stay that way between tests.
+  // table must retain its real rungs between tests.
   for (const k of Object.keys(MIGRATIONS)) delete MIGRATIONS[Number(k)];
+  Object.assign(MIGRATIONS, originalMigrations);
 });
 
 describe("migrateDoc — rejection of non-objects", () => {
@@ -70,7 +74,7 @@ describe("migrateDoc — schema_version validation", () => {
   });
 
   it("rejects an older version with no registered migration path", () => {
-    expect(() => migrateDoc(validRaw({ schema_version: SCHEMA_VERSION - 1 }))).toThrow(
+    expect(() => migrateDoc(validRaw({ schema_version: 0 }))).toThrow(
       InvalidDocError,
     );
   });

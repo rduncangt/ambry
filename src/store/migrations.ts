@@ -6,6 +6,7 @@
 import { DEFAULT_RETENTION_DAYS, SCHEMA_VERSION, type AmbryDoc } from "../types";
 import { uniqueVocabulary } from "../domain/vocabulary";
 import { validShoppingAmount } from "../domain/shopping";
+import { validateOccasions } from "../domain/occasions";
 
 export class NewerSchemaError extends Error {
   constructor(public fileVersion: number) {
@@ -17,9 +18,11 @@ export class InvalidDocError extends Error {}
 
 /**
  * MIGRATIONS[n] migrates a doc at schema_version n to n+1.
- * v1 is current; the list is empty rails today.
+ * Retain every rung: old inventory files use the same path as local load.
  */
-export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {};
+export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
+  1: (raw) => ({ ...raw, schema_version: 2, occasions: [] }),
+};
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -82,6 +85,11 @@ export function migrateDoc(raw: unknown): AmbryDoc {
   }
   if (!isPlainObject(doc.settings)) {
     throw new InvalidDocError('Missing or non-object "settings"');
+  }
+  try {
+    validateOccasions(doc.occasions);
+  } catch (error) {
+    throw new InvalidDocError(error instanceof Error ? error.message : "Invalid occasion lists");
   }
   const settings = doc.settings;
 
