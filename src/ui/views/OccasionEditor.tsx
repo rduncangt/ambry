@@ -131,6 +131,8 @@ export function OccasionEditor(props: {
 
 function PantryChooser(props: { rows: DraftRow[]; boughtIds: Set<string>; onClose: () => void; onOneOff: () => void; onReview: (ids: Set<string>) => void }) {
   const doc = useDoc();
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchId = useId();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(() => new Set(props.rows.flatMap((row) => row.pantry_item_id == null ? [] : [row.pantry_item_id])));
   const current = new Set(props.rows.flatMap((row) => row.pantry_item_id == null ? [] : [row.pantry_item_id]));
@@ -142,8 +144,23 @@ function PantryChooser(props: { rows: DraftRow[]; boughtIds: Set<string>; onClos
   return <Sheet open title="Choose from pantry" onClose={props.onClose}>
     <div class="occasion-chooser">
       <div class="occasion-chooser-controls">
-        <label class="occasion-field">Search items<input class="field-input" type="search" autocomplete="off" value={query}
-          onInput={(event) => setQuery(event.currentTarget.value)} /></label>
+        <div class="occasion-field">
+          <label for={searchId}>Search items</label>
+          <div class="inv-search-field">
+            <input ref={searchInput} id={searchId} class="field-input inv-search" type="search" autocomplete="off" value={query}
+              onInput={(event) => setQuery(event.currentTarget.value)} />
+            {query.length > 0 && <button class="inv-search-clear" type="button" aria-label="Clear search"
+              onPointerDown={(event) => event.preventDefault()} onClick={() => {
+                setQuery("");
+                searchInput.current?.focus();
+              }}>
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="10" cy="10" r="9" fill="currentColor" />
+                <path d="m7 7 6 6m0-6-6 6" />
+              </svg>
+            </button>}
+          </div>
+        </div>
         <button class="btn btn-primary" type="button" onClick={() => props.onReview(selected)}>Review ({selected.size} selected)</button>
       </div>
       <div class="occasion-actions">
