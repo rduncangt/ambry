@@ -3,7 +3,8 @@
  * All state flows from useDoc(); all writes go through the Store commands.
  */
 import { useEffect, useState, useRef } from "preact/hooks";
-import { backupAgeDays, exportNag, shoppingList } from "../store/selectors";
+import { backupAgeDays, exportNag, includedOccasions, shoppingList } from "../store/selectors";
+import { pendingOccasionRows } from "../domain/occasions";
 import type { Store } from "../store/store";
 import { EXPORT_NAG_DAYS, now , type AmbryDoc } from "../types";
 import { BootScreen } from "./BootScreen";
@@ -95,7 +96,8 @@ function Shell() {
   const nowIso = now();
   const nag = exportNag(doc, nowIso);
   const shopping = shoppingList(doc);
-  const toBuyCount = shopping.toBuy.length + shopping.inCart.length + shopping.extras.length + shopping.cartExtras.length;
+  const toBuyCount = shopping.toBuy.length + shopping.inCart.length + shopping.extras.length + shopping.cartExtras.length +
+    includedOccasions(doc).reduce((count, list) => count + pendingOccasionRows(list).length, 0);
 
   const openItem =
     nav.openItemId !== null ? doc.items.find((i) => i.id === nav.openItemId) : undefined;

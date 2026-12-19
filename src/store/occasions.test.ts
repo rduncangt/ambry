@@ -7,6 +7,7 @@ import { DOC_KEY, SNAPSHOT_PREFIX, memoryAdapter, type StorageAdapter } from "./
 import { emptyDoc, loadDoc } from "./doc";
 import { migrateDoc, NewerSchemaError } from "./migrations";
 import { createStore } from "./store";
+import { includedOccasions } from "./selectors";
 
 beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 afterEach(() => vi.useRealTimers());
@@ -205,6 +206,20 @@ describe("occasion intentions and lifecycle", () => {
     expect(current.show_with_household).toBe(false);
     expect(store.getDoc().items[0]!.quantity).toBe(5);
     expect(store.getDoc().events).toEqual(history);
+  });
+
+  it("only explicitly included active lists join ordinary Shopping and its count", () => {
+    const { store, list } = setup();
+    const hidden = list();
+    const included = list({ show_with_household: true });
+    expect(includedOccasions(store.getDoc()).map((value) => value.id)).toEqual([included.id]);
+    store.finishOccasion(included.id);
+    expect(includedOccasions(store.getDoc())).toEqual([]);
+    store.reopenOccasion(included.id);
+    expect(includedOccasions(store.getDoc())).toEqual([]);
+    store.editOccasion(hidden.id, { show_with_household: true });
+    store.deleteOccasion(hidden.id);
+    expect(includedOccasions(store.getDoc())).toEqual([]);
   });
 });
 
@@ -409,5 +424,16 @@ describe("schema, full inventory files and recovery", () => {
     expect(restored.checkout({ household: false, occasionIds: [purpose.id] })).toMatchObject({ ok: false });
     expect(restored.getDoc().occasions[0]!.rows[0]!.pantry_item_id).not.toBeNull();
     expect(emptyDoc().occasions).toEqual([]);
+  });
+
+  it("compares list-only ISO edits by their instant, including valid fractional precision", () => {
+    const { store, list } = setup(); list();
+    const local = structuredClone(store.getDoc());
+    const incoming = structuredClone(local);
+    local.occasions[0]!.updated_at = "2026-12-19T13:00:00Z";
+    incoming.occasions[0]!.updated_at = "2026-12-19T13:00:00.100Z";
+    validateOccasions(local.occasions); validateOccasions(incoming.occasions);
+    expect(checkStaleness(local, incoming).incomingIsOlder).toBe(false);
+    expect(checkStaleness(incoming, local).incomingIsOlder).toBe(true);
   });
 });

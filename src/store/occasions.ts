@@ -108,7 +108,12 @@ export function occasionCommands(context: {
       completeOccasionIfBought(next, at);
       validateOccasions(context.doc().occasions.map((candidate) => candidate === list ? next : candidate));
       if (JSON.stringify(next) === JSON.stringify(list)) return;
-      Object.assign(list, next, { updated_at: at });
+      list.name = next.name;
+      list.destination = next.destination;
+      list.show_with_household = next.show_with_household;
+      list.rows = next.rows;
+      list.completed_at = next.completed_at;
+      list.updated_at = at;
       retireRemovals(id);
       context.commit();
     },

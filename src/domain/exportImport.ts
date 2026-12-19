@@ -127,27 +127,34 @@ export interface StalenessCheck {
 
 /**
  * Newest human edit in a doc: max updated_at over items + extras (tombstones
- * included — soft delete bumps updated_at and IS an edit). Only when neither
- * array has a row do events' `at` stand in. ISO-8601 UTC strings compare
- * correctly as plain strings.
+ * included — soft delete bumps updated_at and IS an edit). Lists and their
+ * rows participate too. Events stand in only when there are no edited rows.
  */
+function compareEditTimes(a: string, b: string): number {
+  const left = Date.parse(a);
+  const right = Date.parse(b);
+  // Valid ISO timestamps may use different fractional precision. Preserve
+  // legacy malformed metadata's prior ordering without changing stored bytes.
+  return Number.isFinite(left) && Number.isFinite(right) ? left - right : a < b ? -1 : a > b ? 1 : 0;
+}
+
 function latestEdit(doc: AmbryDoc): string | null {
   let max: string | null = null;
   for (const it of doc.items) {
-    if (max === null || it.updated_at > max) max = it.updated_at;
+    if (max === null || compareEditTimes(it.updated_at, max) > 0) max = it.updated_at;
   }
   for (const ex of doc.extras) {
-    if (max === null || ex.updated_at > max) max = ex.updated_at;
+    if (max === null || compareEditTimes(ex.updated_at, max) > 0) max = ex.updated_at;
   }
   for (const list of doc.occasions) {
-    if (max === null || list.updated_at > max) max = list.updated_at;
+    if (max === null || compareEditTimes(list.updated_at, max) > 0) max = list.updated_at;
     for (const row of list.rows) {
-      if (max === null || row.updated_at > max) max = row.updated_at;
+      if (max === null || compareEditTimes(row.updated_at, max) > 0) max = row.updated_at;
     }
   }
   if (max === null) {
     for (const ev of doc.events) {
-      if (max === null || ev.at > max) max = ev.at;
+      if (max === null || compareEditTimes(ev.at, max) > 0) max = ev.at;
     }
   }
   return max;
@@ -164,7 +171,7 @@ export function checkStaleness(local: AmbryDoc, incoming: AmbryDoc): StalenessCh
   // backup you just made must not trip the guard). An empty local doc never
   // blocks a restore; an empty incoming file over real local data does.
   const incomingIsOlder =
-    localLatest !== null && (incomingLatest === null || incomingLatest < localLatest);
+    localLatest !== null && (incomingLatest === null || compareEditTimes(incomingLatest, localLatest) < 0);
   return { incomingIsOlder, localLatest, incomingLatest };
 }
 
