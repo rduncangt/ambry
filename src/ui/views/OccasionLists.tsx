@@ -75,12 +75,16 @@ export function OccasionListView(props: { id: string; onBack: () => void; onOpen
         <h2 class="shop-section-title">In the cart</h2>
         <OccasionPurposeGroup list={list} mode="cart" onEditingAmount={onEditingAmount} />
         {editingAmounts.size > 0 && <p class="muted">Save or cancel the amount edit before checkout.</p>}
+        <p class="row-sub">{list.destination === "pantry"
+          ? "Household pantry — linked items update counts; one-offs stay on the list."
+          : "This occasion only — household counts won’t change."}</p>
         <button class="btn btn-primary shop-finish" type="button" disabled={editingAmounts.size > 0} onClick={() => {
           if (editingAmounts.size > 0) return;
           const outcome = store.checkout({ household: false, occasionIds: [list.id] });
           if (!outcome.ok) { setError(outcome.error); return; }
           setError(null);
-          toast(`Checked out ${outcome.occasionCount ?? 0} list items${(outcome.pantryCount ?? 0) > 0 ? " — pantry updated" : " — household counts unchanged"}`);
+          const count = outcome.occasionCount ?? 0;
+          if (count > 0) toast(`Checked out ${count} list ${count === 1 ? "item" : "items"}${(outcome.pantryCount ?? 0) > 0 ? " — pantry updated" : " — household counts unchanged"}`);
         }}>Check out ({cart.length})</button>
       </div>}
     </>}
@@ -115,12 +119,12 @@ export function OccasionListView(props: { id: string; onBack: () => void; onOpen
 export function OccasionPurposeGroup(props: { list: OccasionList; mode: "to-buy" | "cart"; onOpen?: (id: string) => void; onEditingAmount: (id: string, open: boolean) => void }) {
   const rows = pendingOccasionRows(props.list).filter((row) => (row.carted_at !== null) === (props.mode === "cart"));
   if (rows.length === 0) return null;
-  return <section class="shop-section occasion-purpose" aria-label={`${props.list.name}, ${props.mode === "cart" ? "in cart" : "to buy"}`}>
-    <div class="occasion-purpose-heading">
-      {props.onOpen ? <button class="occasion-purpose-open" type="button" onClick={() => props.onOpen!(props.list.id)}>{props.list.name}</button>
-        : <h2 class="shop-section-title">{props.mode === "cart" ? props.list.name : "To buy"}</h2>}
+  const standaloneCart = !props.onOpen && props.mode === "cart";
+  return <section class={`${standaloneCart ? "" : "shop-section "}occasion-purpose`} aria-label={`${props.list.name}, ${props.mode === "cart" ? "in cart" : "to buy"}`}>
+    {props.onOpen ? <div class="occasion-purpose-heading">
+      <button class="occasion-purpose-open" type="button" onClick={() => props.onOpen!(props.list.id)}>{props.list.name}</button>
       <p class="row-sub">Purchases go to: {destinationLabel(props.list.destination)}</p>
-    </div>
+    </div> : props.mode === "to-buy" && <h2 class="shop-section-title">To buy</h2>}
     {rows.map((row) => <OccasionRowCard key={row.id} list={props.list} row={row} onEditingAmount={props.onEditingAmount} />)}
   </section>;
 }
