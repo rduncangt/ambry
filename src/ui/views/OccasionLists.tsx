@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { fmtQty, fmtQtyUnit, parseDec } from "../../domain/format";
 import { duplicateOccasion, occasionAmount, occasionLinkIssue, pendingOccasionRows, type OccasionInput } from "../../domain/occasions";
 import { alpha, liveItems } from "../../store/selectors";
@@ -6,7 +6,7 @@ import type { OccasionList, OccasionRow } from "../../types";
 import { CartMinusIcon, CartPlusIcon, Sheet, Stepper, TrashIcon, qtyLines } from "../components";
 import { useDoc, useStore, useToast } from "../hooks";
 import { SaveFileButton } from "../SaveFileButton";
-import { OccasionEditor, destinationLabel, packageCaption } from "./OccasionEditor";
+import { OccasionEditor, destinationLabel, packageCaption, useOccasionFieldId } from "./OccasionEditor";
 import "./occasions.css";
 
 export function OccasionListsSheet(props: { onClose: () => void; onOpen: (id: string) => void }) {
@@ -133,7 +133,6 @@ function OccasionRowCard(props: { list: OccasionList; row: OccasionRow; onEditin
   const store = useStore();
   const doc = useDoc();
   const toast = useToast();
-  const card = useRef<HTMLDivElement>(null);
   const [review, setReview] = useState(false);
   const [editingAmount, setEditingAmount] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +142,7 @@ function OccasionRowCard(props: { list: OccasionList; row: OccasionRow; onEditin
   const onEditing = (open: boolean) => { setEditingAmount(open); props.onEditingAmount(props.row.id, open); };
   const { list, row } = props;
   const issue = list.destination === "pantry" ? occasionLinkIssue(doc, row) : null;
-  return <div class="shop-card" ref={card} tabIndex={-1}>
+  return <div class="shop-card" id={`occasion-row-${row.id}`} tabIndex={-1}>
     <div class="shop-card-top"><div class="shop-card-main">
       <div class="row-title">{row.name}</div><div class="row-sub">{packageCaption(row)}{row.pantry_item_id === null ? " · Not tracked in pantry" : ""}</div>
     </div><button class="shop-trash" type="button" aria-label={`Remove ${row.name} from ${list.name}`} onClick={() => {
@@ -167,7 +166,9 @@ function OccasionRowCard(props: { list: OccasionList; row: OccasionRow; onEditin
     {error && <p class="field-error" role="alert">{error}</p>}
     {review && <LinkReview list={list} row={row} onClose={() => setReview(false)} onSaved={() => {
       setReview(false);
-      requestAnimationFrame(() => card.current?.focus({ preventScroll: true }));
+      // Reviewing unstages the row and can unmount this cart card. Its saved
+      // identity finds the surviving To-buy card in either shopping view.
+      requestAnimationFrame(() => document.getElementById(`occasion-row-${row.id}`)?.focus({ preventScroll: true }));
     }} />}
   </div>;
 }
@@ -177,7 +178,7 @@ function OccasionBuy(props: { listId: string; row: OccasionRow; open: boolean; o
   const [raw, setRaw] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<HTMLSpanElement>(null);
-  const errorId = useId();
+  const errorId = useOccasionFieldId();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { if (props.open) { input.current?.focus(); input.current?.select(); } }, [props.open]);
   const close = () => { props.onOpen(false); requestAnimationFrame(() => target.current?.querySelector<HTMLButtonElement>(".stepper-value")?.focus({ preventScroll: true })); };
@@ -211,7 +212,7 @@ function LinkReview(props: { list: OccasionList; row: OccasionRow; onClose: () =
   const [target, setTarget] = useState(() => items.some((item) => item.id === props.row.pantry_item_id) ? props.row.pantry_item_id! : "");
   const [raw, setRaw] = useState(fmtQty(props.row.amount));
   const [error, setError] = useState<string | null>(null);
-  const errorId = useId();
+  const errorId = useOccasionFieldId();
   const chosen = items.find((item) => item.id === target);
   return <Sheet open title="Review pantry link" onClose={props.onClose}>
     <form class="occasion-form" onSubmit={(event) => {

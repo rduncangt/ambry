@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { fmtQty, fmtQtyUnit, parseDec } from "../../domain/format";
 import { fold } from "../../domain/normalize";
 import { occasionAmount, rowFromItem, type OccasionInput, type OccasionRowInput } from "../../domain/occasions";
@@ -11,6 +11,15 @@ import { useDoc, useStore } from "../hooks";
 type DraftRow = Omit<OccasionRowInput, "amount"> & { key: string; amount: string };
 const unitLabel = (unit: string): string => unit.trim().toLowerCase() === "count" ? "Count (individual items)" : unit;
 export const destinationLabel = (destination: OccasionInput["destination"]): string => destination === "pantry" ? "Household pantry" : "This occasion only";
+
+let nextFieldId = 0;
+/** These controls share one document across separate portal roots. Allocate
+ * once per field instance, retaining its labels/descriptions on every edit. */
+export function useOccasionFieldId(): string {
+  const id = useRef<string | null>(null);
+  if (id.current === null) id.current = `occasion-field-${++nextFieldId}`;
+  return id.current;
+}
 
 export function packageCaption(row: Pick<OccasionRowInput, "unit" | "package_size">): string {
   return row.package_size ? `1 ${row.unit} = ${fmtQtyUnit(row.package_size.amount, row.package_size.unit)}` : unitLabel(row.unit);
@@ -40,8 +49,8 @@ export function OccasionEditor(props: {
   const [editingOneOff, setEditingOneOff] = useState<DraftRow | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const nameId = useId();
-  const destinationId = useId();
+  const nameId = useOccasionFieldId();
+  const destinationId = useOccasionFieldId();
   const hasStaged = props.existing?.rows.some((row) => row.deleted_at === null && row.purchase === null && row.carted_at !== null) ?? false;
   const boughtIds = new Set(props.existing?.rows.filter((row) => row.purchase !== null && row.deleted_at === null && row.pantry_item_id !== null).map((row) => row.pantry_item_id!) ?? []);
   const submit = (event: Event): void => {
@@ -132,7 +141,7 @@ export function OccasionEditor(props: {
 function PantryChooser(props: { rows: DraftRow[]; boughtIds: Set<string>; onClose: () => void; onOneOff: () => void; onReview: (ids: Set<string>) => void }) {
   const doc = useDoc();
   const searchInput = useRef<HTMLInputElement>(null);
-  const searchId = useId();
+  const searchId = useOccasionFieldId();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(() => new Set(props.rows.flatMap((row) => row.pantry_item_id == null ? [] : [row.pantry_item_id])));
   const current = new Set(props.rows.flatMap((row) => row.pantry_item_id == null ? [] : [row.pantry_item_id]));
@@ -203,7 +212,7 @@ function OneOffSheet(props: { initial?: DraftRow; knownUnits: string[]; onClose:
     if (customMode) { changed.current = true; customRef.current?.focus(); }
     else if (changed.current) unitRef.current?.focus();
   }, [customMode]);
-  const prefix = useId();
+  const prefix = useOccasionFieldId();
   const chosen = custom === null ? unit : custom.trim();
   const failure = attempted ? amountError(amount) : null;
   return <Sheet open title={props.initial ? "Edit one-off item" : "Add one-off item"} onClose={props.onClose}>
